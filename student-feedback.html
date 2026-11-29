@@ -96,15 +96,14 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 
     <form id="form" hidden novalidate>
       <p class="intro">I'd love to hear how our lessons are going for you. Anything helps: what's working, what isn't, what you'd like more or less of.</p>
-      <p class="intro"><strong>Every question is optional.</strong> Answer as many or as few as you like; just fill in at least one before sending.</p>
 
       <div class="promise">
         <i class="fa-solid fa-user-secret"></i>
-        <div><strong>This is anonymous.</strong> There's no name or email field, and nothing about you or your device is saved. I read responses in a weekly batch every Sunday, with only the week attached, so I can't tell who sent what. Please don't include your name unless you want to.</div>
+        <div>There's no name or email field, and nothing about you or your device is saved. I read responses in a weekly batch every Sunday, with only the week attached, so I can't tell who sent what. Please don't include your name unless you want to.</div>
       </div>
 
       <div class="field">
-        <span class="q" id="ratingLabel">How are our lessons going overall?</span>
+        <span class="q" id="ratingLabel">How are our lessons going overall? <span class="hint">(optional)</span></span>
         <div class="rating" role="group" aria-labelledby="ratingLabel">
           <button type="button" data-v="1" aria-pressed="false">1</button>
           <button type="button" data-v="2" aria-pressed="false">2</button>
@@ -116,17 +115,17 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
       </div>
 
       <div class="field">
-        <label for="well">What's working well?</label>
+        <label for="well">What's working well? <span class="hint">(optional)</span></label>
         <textarea id="well" maxlength="5000"></textarea>
       </div>
 
       <div class="field">
-        <label for="better">What could be better?</label>
+        <label for="better">What could be better? <span class="hint">(optional)</span></label>
         <textarea id="better" maxlength="5000"></textarea>
       </div>
 
       <div class="field">
-        <label for="other">Anything else you'd like me to know?</label>
+        <label for="other">Anything else you'd like me to know? <span class="hint">(optional)</span></label>
         <textarea id="other" maxlength="5000"></textarea>
       </div>
 
