@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- Apply saved light/dark choice before paint (avoids a flash when the device default differs from the toggle) -->
+<script>
+try{var t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}
+try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElement.classList.add('ann-collapsed');}catch(e){}
+(function(){var d=document.documentElement;d.classList.add('fonts-loading');var done=false;function fin(){if(done)return;done=true;d.classList.remove('fonts-loading');}setTimeout(fin,500);try{if(document.fonts&&document.fonts.load){Promise.all([document.fonts.load('1em Freeman'),document.fonts.load('1em "Great Vibes"')]).then(fin,fin);}else{fin();}}catch(e){fin();}})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Feedback - Trevor Kafka</title>
+<!-- Unlisted: students reach this only through the link Trevor shares. Not in sitemap.xml or the nav. -->
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+
+<link rel="preload" href="/fonts/freeman-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/greatvibes-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="shortcut icon" href="favicon.ico">
+
+<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+<script type="text/javascript" src="script.js" defer></script> <!-- injects site nav/footer -->
+<script src="https://kit.fontawesome.com/157b2a3980.js" crossorigin="anonymous"></script> <!-- icons ready immediately -->
+
+<style>
+  :root{
+    --plum:var(--color1);
+    --terracotta:var(--defaultlink);
+    --plum-soft:#6a5a6e;
+    --line:#e2d8c8;
+    --paper:#fffdf8;
+  }
+  :root[data-theme="dark"]{ --plum-soft:#b3a4ba; --line:#ffffff1f; --paper:#2c2534; }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){ --plum-soft:#b3a4ba; --line:#ffffff1f; --paper:#2c2534; }
+  }
+  .fb, .fb *{ box-sizing:border-box; }
+  .fb{ color:var(--plum); font-size:17px; line-height:1.55; max-width:640px; margin:0; padding:4px 0 40px; }
+  /* style.css styles every input/button globally; reset inside this form */
+  .fb :where(input, textarea){ margin:0; width:auto; padding:0; border:none; border-radius:0; background:none; text-align:left; }
+  .fb :where(button){ margin:0; width:auto; }
+  .fb .intro{ margin:0 0 26px; }
+  .fb .promise{
+    display:flex; gap:12px; align-items:flex-start;
+    background:var(--paper); border:1px solid var(--line); border-radius:12px;
+    padding:14px 16px; margin:0 0 30px; font-size:.95rem; color:var(--plum-soft);
+  }
+  .fb .promise i{ color:var(--terracotta); margin-top:.3em; }
+  .fb label, .fb .q{ display:block; font-family:'Freeman', sans-serif; font-size:1rem; color:var(--plum); margin:0 0 8px; }
+  .fb .hint{ font-family:inherit; color:var(--plum-soft); font-size:.85rem; }
+  .fb .field{ margin-bottom:26px; }
+  .fb textarea{
+    display:block; width:100%; min-height:110px; resize:vertical;
+    padding:12px 14px; border:1px solid var(--line); border-radius:10px;
+    background:var(--paper); color:var(--plum); font:inherit; line-height:1.5;
+  }
+  .fb textarea:focus{ outline:2px solid var(--terracotta); outline-offset:1px; }
+  .fb .rating{ display:flex; gap:8px; flex-wrap:wrap; }
+  .fb .rating button{
+    flex:1 1 0; min-width:48px; padding:10px 0; cursor:pointer;
+    border:1px solid var(--line); border-radius:10px; background:var(--paper);
+    color:var(--plum); font-family:'Freeman', sans-serif; font-size:1.1rem;
+    transition:background .15s, color .15s, border-color .15s;
+  }
+  .fb .rating button[aria-pressed="true"]{ background:var(--terracotta); border-color:var(--terracotta); color:#fff !important; }
+  .fb .scale{ display:flex; justify-content:space-between; font-size:.8rem; color:var(--plum-soft); margin-top:6px; }
+  .fb .hp{ position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+  .fb .send{
+    display:inline-flex; align-items:center; gap:.5em; cursor:pointer;
+    padding:12px 26px; border:none; border-radius:999px;
+    background:var(--terracotta); color:#fff; font-family:'Freeman', sans-serif; font-size:1.05rem;
+  }
+  .fb .send:disabled{ opacity:.6; cursor:default; }
+  .fb .status{ margin-top:14px; min-height:1.5em; font-size:.95rem; }
+  .fb .status.err{ color:var(--terracotta); }
+  .fb .done, .fb .locked{ text-align:center; padding:30px 0; }
+  .fb .done i, .fb .locked i{ font-size:2.2rem; color:var(--terracotta); margin-bottom:12px; }
+  [hidden]{ display:none !important; }
+</style>
+</head>
+
+<body>
+
+<trevorkafka-nav></trevorkafka-nav>
+
+<div class="content">
+  <h1 style="font-size: clamp(28px, 8vw, 40px)">Anonymous Feedback</h1>
+
+  <div class="fb">
+    <!-- shown until the link is checked; stays if the link is missing or wrong -->
+    <div class="locked" id="locked">
+      <p id="lockedMsg">Checking your link…</p>
+    </div>
+
+    <form id="form" hidden novalidate>
+      <p class="intro">I'd love to hear how our lessons are going for you. Anything helps: what's working, what isn't, what you'd like more or less of.</p>
+
+      <div class="promise">
+        <i class="fa-solid fa-user-secret"></i>
+        <div><strong>This is anonymous.</strong> There's no name or email field, and nothing about you or your device is saved. I read responses in a once-a-day batch with only the date attached, so I can't tell who sent what. Please don't include your name unless you want to.</div>
+      </div>
+
+      <div class="field">
+        <span class="q" id="ratingLabel">How are our lessons going overall? <span class="hint">(optional)</span></span>
+        <div class="rating" role="group" aria-labelledby="ratingLabel">
+          <button type="button" data-v="1" aria-pressed="false">1</button>
+          <button type="button" data-v="2" aria-pressed="false">2</button>
+          <button type="button" data-v="3" aria-pressed="false">3</button>
+          <button type="button" data-v="4" aria-pressed="false">4</button>
+          <button type="button" data-v="5" aria-pressed="false">5</button>
+        </div>
+        <div class="scale"><span>Not great</span><span>Great</span></div>
+      </div>
+
+      <div class="field">
+        <label for="well">What's working well?</label>
+        <textarea id="well" maxlength="5000"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="better">What could be better?</label>
+        <textarea id="better" maxlength="5000"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="other">Anything else you'd like me to know?</label>
+        <textarea id="other" maxlength="5000"></textarea>
+      </div>
+
+      <!-- honeypot: hidden from people, bots tend to fill it -->
+      <div class="hp" aria-hidden="true"><input id="website" tabindex="-1" autocomplete="off"></div>
+
+      <button class="send" type="submit" id="sendBtn"><i class="fa-solid fa-paper-plane"></i>Send anonymously</button>
+      <div class="status" id="status" role="status"></div>
+    </form>
+
+    <div class="done" id="done" hidden>
+      <i class="fa-solid fa-heart"></i>
+      <p><strong>Thank you!</strong> Your feedback was sent anonymously.</p>
+      <p><a href="#" id="again">Send more feedback</a></p>
+    </div>
+  </div>
+</div>
+
+<script>
+// Apps Script web app (apps-scripts/website-student-feedback). It checks the
+// link key and stores answers only: no names, emails, or IP addresses.
+const SUBMIT_ENDPOINT = "";
+
+// The key lives in the URL fragment (#k=...), which browsers never send to
+// the web server, so it isn't in any server log or in this public repo.
+const KEY = new URLSearchParams(location.hash.slice(1)).get('k') || '';
+const $ = id => document.getElementById(id);
+let rating = '';
+
+function lock(msg){
+  $('lockedMsg').innerHTML = msg;
+  $('locked').hidden = false; $('form').hidden = true;
+}
+function unlock(){ $('locked').hidden = true; $('form').hidden = false; }
+
+(async function checkLink(){
+  const bad = '<i class="fa-solid fa-link-slash" style="display:block"></i>This link is incomplete. Please use the full link I sent you.';
+  if (!KEY) return lock(bad);
+  if (!SUBMIT_ENDPOINT) return unlock(); // not deployed yet (local preview)
+  try {
+    const res = await fetch(SUBMIT_ENDPOINT + '?k=' + encodeURIComponent(KEY));
+    const j = await res.json();
+    j.ok ? unlock() : lock(bad);
+  } catch (_) {
+    unlock(); // don't block students on a network hiccup; the server re-checks on send
+  }
+})();
+
+document.querySelectorAll('.rating button').forEach(b => b.addEventListener('click', () => {
+  const same = rating === b.dataset.v;
+  rating = same ? '' : b.dataset.v;
+  document.querySelectorAll('.rating button').forEach(x =>
+    x.setAttribute('aria-pressed', String(!same && x === b)));
+}));
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const payload = {
+    k: KEY, rating,
+    well: $('well').value.trim(),
+    better: $('better').value.trim(),
+    other: $('other').value.trim(),
+    website: $('website').value
+  };
+  if (!payload.rating && !payload.well && !payload.better && !payload.other) {
+    return setStatus('Please pick a rating or write something first.', 'err');
+  }
+  $('sendBtn').disabled = true; setStatus('Sending…');
+  try {
+    // text/plain keeps this a "simple" request (Apps Script can't answer a CORS preflight)
+    const res = await fetch(SUBMIT_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    const j = await res.json().catch(() => ({}));
+    if (j.ok) {
+      $('form').reset(); rating = '';
+      document.querySelectorAll('.rating button').forEach(x => x.setAttribute('aria-pressed', 'false'));
+      setStatus('');
+      $('form').hidden = true; $('done').hidden = false;
+    } else if (j.error === 'bad-link') {
+      lock('<i class="fa-solid fa-link-slash" style="display:block"></i>This link has expired. Please ask me for the current one.');
+    } else {
+      setStatus('Something went wrong sending that. Please try again in a moment.', 'err');
+    }
+  } catch (_) {
+    setStatus('Could not reach the server. Check your connection and try again.', 'err');
+  } finally {
+    $('sendBtn').disabled = false;
+  }
+});
+
+$('again').addEventListener('click', e => {
+  e.preventDefault(); $('done').hidden = true; $('form').hidden = false;
+});
+
+function setStatus(msg, kind){ $('status').textContent = msg; $('status').className = 'status' + (kind ? ' ' + kind : ''); }
+</script>
+
+<trevorkafka-footer></trevorkafka-footer>
+
+</body>
+</html>
