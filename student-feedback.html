@@ -40,7 +40,8 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
   /* style.css styles every input/button globally; reset inside this form */
   .fb :where(input, textarea){ margin:0; width:auto; padding:0; border:none; border-radius:0; background:none; text-align:left; }
   .fb :where(button){ margin:0; width:auto; }
-  .fb .intro{ margin:0 0 26px; }
+  .fb .intro{ margin:0 0 14px; }
+  .fb .intro + .promise{ margin-top:12px; }
   .fb .promise{
     display:flex; gap:12px; align-items:flex-start;
     background:var(--paper); border:1px solid var(--line); border-radius:12px;
@@ -95,6 +96,7 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 
     <form id="form" hidden novalidate>
       <p class="intro">I'd love to hear how our lessons are going for you. Anything helps: what's working, what isn't, what you'd like more or less of.</p>
+      <p class="intro"><strong>Every question is optional.</strong> Answer as many or as few as you like; just fill in at least one before sending.</p>
 
       <div class="promise">
         <i class="fa-solid fa-user-secret"></i>
@@ -102,7 +104,7 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
       </div>
 
       <div class="field">
-        <span class="q" id="ratingLabel">How are our lessons going overall? <span class="hint">(optional)</span></span>
+        <span class="q" id="ratingLabel">How are our lessons going overall?</span>
         <div class="rating" role="group" aria-labelledby="ratingLabel">
           <button type="button" data-v="1" aria-pressed="false">1</button>
           <button type="button" data-v="2" aria-pressed="false">2</button>
@@ -190,7 +192,7 @@ $('form').addEventListener('submit', async e => {
     website: $('website').value
   };
   if (!payload.rating && !payload.well && !payload.better && !payload.other) {
-    return setStatus('Please pick a rating or write something first.', 'err');
+    return setStatus('Please answer at least one question before sending.', 'err');
   }
   $('sendBtn').disabled = true; setStatus('Sending…');
   try {
