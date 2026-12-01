@@ -1667,8 +1667,8 @@
       }
     }
     // Start: round the earliest slot DOWN to the hour (a slot on the hour starts
-    // the grid). End: round the end of the latest slot UP to the hour; if it's
-    // exactly on the hour, add a full hour, clamped so it never passes midnight.
+    // the grid). End: round the end of the latest slot UP to the hour (no padding
+    // when it already ends on the hour), clamped so it never passes midnight.
     // While loading / with nothing to show, default to 5am–midnight.
     let startHour, endHour;
     if (loading || latest < 0) {
@@ -1677,7 +1677,7 @@
     } else {
       startHour = Math.floor(earliest / 4);
       const endBoundary = latest + 1; // slots from midnight to the end of the last slot
-      endHour = Math.min(24, Math.ceil(endBoundary / 4) + (endBoundary % 4 === 0 ? 1 : 0));
+      endHour = Math.min(24, Math.ceil(endBoundary / 4));
     }
     const startSlot = startHour * 4;
     const startContainer = startHour * 2;
