@@ -674,6 +674,8 @@
 /* */
 
 	footer {
+		/* the footer's align="center" attribute only works in Chromium (the spec doesn't give footer that hint), so centre it here for Firefox and Safari too */
+		text-align: center;
 		background-color: var(--footer-bg);
 	}
 
