@@ -608,7 +608,6 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	.fb-shot-x { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0; border: none; border-radius: 50%; cursor: pointer; background: #000a; color: #fff; font-size: 16px; line-height: 24px; }
 	.fb-note { font-size: 0.8em; opacity: 0.75; margin: 6px 0 0; }
 	.fb-note[hidden] { display: none; }
-	.fb-thanks small { display: block; margin-top: 6px; font-size: 0.85em; opacity: 0.8; }
 
 	/* ---- booking: dialog, move bar, change buttons ---- */
 	.portal-mine.is-open { pointer-events: auto; cursor: pointer; }
@@ -1274,9 +1273,10 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 		<button type="button" class="fb-shot-btn" id="fb-shot-btn"><i class="fa-solid fa-camera"></i>Attach a screenshot of this page</button>
 		<div class="fb-shot" id="fb-shot" hidden><img id="fb-shot-img" alt="Screenshot to send"><button type="button" class="fb-shot-x" id="fb-shot-x" aria-label="Remove screenshot">&times;</button></div>
 		<p class="fb-note" id="fb-shot-note" hidden></p>
+		<p class="fb-note fb-err" id="fb-err" role="alert" hidden></p>
 		<button type="button" class="fb-send" id="fb-send" disabled>Send</button>
 	</div>
-	<p class="fb-thanks" id="fb-thanks" hidden><span id="fb-thanks-text">Thank you! 🙏 I got your feedback.</span><small id="fb-thanks-shot" hidden>The screenshot is copied: paste it into the email (Ctrl+V, or long-press and Paste) before sending.</small></p>
+	<p class="fb-thanks" id="fb-thanks" hidden><span id="fb-thanks-text">Thank you! 🙏 I got your feedback.</span></p>
 </div>
 
 <div class="full-width-media" id="portal-week" style="margin: 0 auto; padding-bottom: 40px" hidden>
@@ -4318,36 +4318,11 @@ setView();
 		const f = [...(e.clipboardData || {}).files || []].find(x => x.type.startsWith('image/'));
 		if (f) { e.preventDefault(); setShot(f); }
 	});
-	async function handOver(blob) {
-		try { await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })]); return; } catch (e) {}
-		const a = document.createElement('a');
-		a.href = URL.createObjectURL(blob); a.download = 'lessons-page-screenshot.png';
-		document.body.appendChild(a); a.click(); a.remove();
-		document.getElementById('fb-thanks-shot').textContent = 'The screenshot was downloaded: attach it to the email before sending.';
-	}
-	// who sent it, at the top of the email: the students (the whole family when booking
-	// knows it) and the linked email, or "not linked"; with View as, that it was Trevor.
-	// (The email goes from the sender's own account, so its From line shows them too.)
-	function sender() {
-		const sel = document.getElementById('portal-student');
-		const picked = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : '';
-		let names = [];
-		try { names = Booking.family().map(x => x.name).filter(Boolean); } catch (e) {}
-		if (!names.length && picked) names = [picked];
-		let email = '';
-		try { email = PortalData === LinkedSource ? (LinkedSource.email() || '') : ''; } catch (e) {}
-		if (!email) { const w = document.querySelector('#portal-acct-who .ls-who strong'); if (w) email = w.textContent.trim(); }
-		const linked = Portal.signedIn && (email || names.length);
-		let line = 'From: ' + (linked ? (names.length ? names.join(', ') : '(no student chosen)') + (names.length > 1 ? ' (one family)' : '') + (email ? ', ' + email : '') : 'not linked');
-		try { if (PortalData === LinkedSource && LinkedSource.viewing()) line += '\n(sent by Trevor while using View as' + (picked ? ': ' + picked : '') + ')'; } catch (e) {}
-		try { if (Booking.sample()) line += '\n(sample data)'; } catch (e) {}
-		return line;
-	}
-	// where and when: the page, its view, and the time with its zone
-	function context() {
+	// in Boston time, with the sender's own zone after it when that's somewhere else
+	function sentAt() {
 		const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-		return '— Page: ' + location.href + '\n— View: ' + (typeof portalView === 'string' ? portalView : '?')
-			+ '\n— Sent: ' + new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) + ' (' + tz + ')';
+		return new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/New_York' }) + ' Boston time'
+			+ (tz && tz !== 'America/New_York' ? ' (sender in ' + tz + ')' : '');
 	}
 	// the screenshot as a JPEG data URL of at most ~1.5 MB (smaller and plainer until it fits)
 	async function shrink(blob) {
@@ -4368,7 +4343,7 @@ setView();
 	// straight to the sign-in web app, which emails it to Trevor with who sent it (taken
 	// from the sign-in token there, not from anything the page says) and the screenshot attached
 	async function post(payload) {
-		const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 25000);
+		const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);   // a screenshot can take a while to send
 		try {
 			const r = await fetch(LINK_API, { method: 'POST', body: JSON.stringify(payload), signal: ctl.signal });   // text/plain: no preflight
 			const d = await r.json();
@@ -4376,36 +4351,33 @@ setView();
 		} catch (e) { return false; } finally { clearTimeout(tm); }
 	}
 	send.addEventListener('click', async () => {
-		const hadShot = !!shot;
-		const face = rating ? panel.querySelector('[data-rating="' + rating + '"]').textContent : '(none)';
+		document.getElementById('fb-err').hidden = true;
+		// the rating in words ("Good"): an emoji came through the email as question marks
+		const face = rating ? panel.querySelector('[data-rating="' + rating + '"]').getAttribute('aria-label') : '(none)';
 		const comment = text.value.trim();
-		const label = send.textContent;
+		const label = 'Send';
 		send.disabled = true; send.textContent = 'Sending…';
 		let tok = null; try { tok = localStorage.getItem(LINK_TOKEN_KEY); } catch (e) {}
 		let as = null; try { as = PortalData === LinkedSource && LinkedSource.viewing() ? LinkedSource.viewAsId() : null; } catch (e) {}
 		let shotUrl = '';
 		if (shot) { try { shotUrl = await shrink(shot.blob); } catch (e) {} }
-		const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		const ok = await post({
 			action: 'feedback', token: tok || '', as: as || '', rating: rating ? face : '', comment, shot: shotUrl,
 			page: location.href, view: typeof portalView === 'string' ? portalView : '',
-			time: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) + ' (' + tz + ')',
+			time: sentAt(),
 			sample: !!(Booking.sample && Booking.sample()),
 		});
 		send.textContent = label;
-		const thanks = document.getElementById('fb-thanks-text'), note = document.getElementById('fb-thanks-shot');
-		if (ok) {
-			thanks.textContent = 'Thank you! 🙏 I got your feedback.';
-			note.hidden = true;
-		} else {
-			// didn't go through: the email way instead (the screenshot on the clipboard to paste in)
-			note.textContent = 'The screenshot is copied: paste it into the email (Ctrl+V, or long-press and Paste) before sending.';
-			if (shot) await handOver(shot.blob);
-			const body = sender() + '\n\nRating: ' + face + '\n\n' + (comment || '(no comment)') + (hadShot ? '\n\n[Screenshot: paste it here]\n' : '') + '\n\n' + context();
-			location.href = 'mailto:tutor@trevorkafka.com?subject=' + encodeURIComponent('Book & Reschedule Lessons page feedback') + '&body=' + encodeURIComponent(body);
-			thanks.textContent = 'Thank you! 🙏';
-			note.hidden = !hadShot;
+		const err = document.getElementById('fb-err');
+		if (!ok) {
+			// didn't go through: everything stays as it was, to send again
+			err.textContent = 'Sorry, that didn\'t send. Please try again in a moment.';
+			err.hidden = false;
+			ready();
+			return;
 		}
+		err.hidden = true;
+		document.getElementById('fb-thanks-text').textContent = 'Thank you! 🙏 I got your feedback.';
 		document.getElementById('fb-form').hidden = true;
 		document.getElementById('fb-thanks').hidden = false;
 		rating = null; text.value = ''; faces.forEach(f => f.setAttribute('aria-pressed', 'false')); setShot(null);
