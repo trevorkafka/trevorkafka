@@ -193,13 +193,11 @@
 	   TO TURN THE ANNOUNCEMENT BACK ON: uncomment the box in
 	   snippets/announcement.html AND uncomment this block (re-measure the
 	   min-heights if the announcement's text length changed). */
-	/*
-	trevorkafka-announcement:empty { min-height: 188px; }
+	trevorkafka-announcement:empty { min-height: 185px; }
 	html.ann-collapsed trevorkafka-announcement:empty { min-height: 16px; }
-	@media (max-width: 700px) { trevorkafka-announcement:empty { min-height: 190px; } }
-	@media (max-width: 540px) { trevorkafka-announcement:empty { min-height: 215px; } }
-	@media (max-width: 400px) { trevorkafka-announcement:empty { min-height: 270px; } }
-	*/
+	@media (max-width: 700px) { trevorkafka-announcement:empty { min-height: 192px; } }
+	@media (max-width: 540px) { trevorkafka-announcement:empty { min-height: 230px; } }
+	@media (max-width: 400px) { trevorkafka-announcement:empty { min-height: 288px; } }
 
 	/* When the announcement is turned OFF (its box is commented out in the
 	   snippet, so the element holds no #announcement-box), the heading right after
@@ -251,7 +249,11 @@
 	}
 
 	.navbar-elements {
-		width: min(1100px, calc(var(--widthmax) + 7vw));
+		/* the bar's whole width, padding included (the photo and light/dark ends add to the
+		   padding), so it's the same on every page whatever box-sizing that page uses, and
+		   never wider than the screen */
+		box-sizing: border-box;
+		width: min(1200px, calc(var(--widthmax) + 7vw), calc(100vw - 16px));
 		margin: auto;
 		padding: 14px;
 
@@ -281,6 +283,35 @@
 		background-color: var(--hover-surface);
 		color: var(--color1);
 	}
+
+	/* The headshot in the bar's rounded left end. The end is a half circle of radius
+	   h/2 (the 100px radius is clamped to half the height), so a photo of diameter
+	   h - 2g placed g in from the top and left shares its centre: an even gap g all
+	   round. --nav-h is the bar's height (script.js). */
+	.navbar.nav-has-photo { --nav-g: 5px; }
+	.navbar .nav-photo { position: absolute; z-index: 1; left: var(--nav-g); top: var(--nav-g); width: calc(var(--nav-h, 0px) - 2 * var(--nav-g)); height: calc(var(--nav-h, 0px) - 2 * var(--nav-g));
+		padding: 0; border-radius: 50%; float: none; font-size: 0; line-height: 0; background: none; }
+	.navbar .nav-photo:hover { background: none; }
+	.navbar .nav-photo img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+	/* the bar's contents start just past it */
+	.navbar.nav-has-photo .navbar-elements { padding-left: calc(var(--nav-h, 0px) - var(--nav-g)); }
+	/* the photo didn't load: no circle, the usual padding */
+	.navbar .nav-photo[hidden] { display: none; }
+	.navbar.nav-has-photo:has(.nav-photo[hidden]) .navbar-elements { padding-left: 14px; }
+	/* no room for it (the links would wrap; script.js decides): no photo, the usual padding */
+	.navbar.nav-photo-off .nav-photo { display: none; }
+	.navbar.nav-has-photo.nav-photo-off .navbar-elements { padding-left: 14px; }
+	/* the light/dark button, the same in the right end: a circle of diameter h - 2g, g in
+	   from the top and right, so it shares that end's centre (an even gap g all round) */
+	.navbar.nav-has-photo #theme-toggle { position: absolute; z-index: 1; right: var(--nav-g); top: var(--nav-g); box-sizing: border-box;
+		width: calc(var(--nav-h, 0px) - 2 * var(--nav-g)); height: calc(var(--nav-h, 0px) - 2 * var(--nav-g)); padding: 0; float: none;
+		display: flex; align-items: center; justify-content: center; border-radius: 50%; line-height: 1; background-color: transparent; }
+	.navbar.nav-has-photo #theme-toggle:hover, .navbar.nav-has-photo #theme-toggle:focus-visible { background-color: var(--hover-surface); }
+	.navbar.nav-has-photo #theme-toggle:focus-visible { outline: 2px solid var(--color1); outline-offset: -4px; }
+	/* (its icon keeps the snippet's inline-grid: the two glyphs stack there to cross-fade as it spins) */
+	.navbar.nav-has-photo .navbar-elements { padding-right: calc(var(--nav-h, 0px) - var(--nav-g)); }
+	.navbar.nav-wrapped #theme-toggle { width: calc(var(--nav-h1) - 2 * var(--nav-g)); height: calc(var(--nav-h1) - 2 * var(--nav-g)); top: calc(50% - var(--nav-h1) / 2 + var(--nav-g)); }
+	.navbar.nav-has-photo.nav-wrapped .navbar-elements { padding-right: calc(var(--nav-h1) - var(--nav-g)); }
 
 	.navbar a {
 		padding: 0.1em 0.5em 0.1em 0.5em;
@@ -501,8 +532,14 @@
 		background-color: var(--tint-4);
 	}
 
+	/* title buttons with a subtext line (article list) get a bold title */
+	span.titlebutton:has(.subtext) {
+		font-weight: bold;
+	}
+
 	/* small line under a title button's label, e.g. an article's date */
 	span.titlebutton .subtext {
+		font-weight: normal;
 		display: block;
 		margin-top: 4px;
 		font-size: 0.75em;
@@ -532,6 +569,53 @@
 			background-color: color-mix(in srgb, var(--color2) 40%, transparent);
 			box-shadow: 0 0 0 4px color-mix(in srgb, var(--color2) 40%, transparent);
 		}
+	}
+
+	/* lists inside [data-ref-prefix] show prefixed numbers (A1., A2., ...) set by script.js */
+	[data-ref-prefix] ol {
+		list-style: none;
+	}
+
+	[data-ref-prefix] ol > li {
+		position: relative;
+	}
+
+	[data-ref-prefix] ol > li::before {
+		content: attr(data-label) ".";
+		position: absolute;
+		right: 100%;
+		margin-right: 0.5em;
+	}
+
+	/* "Back to reading" button shown after following a list reference (see script.js) */
+	#ref-return {
+		position: fixed;
+		right: 20px;
+		bottom: 20px;
+		z-index: 1000;
+		padding: 10px 16px;
+		border-radius: 999px;
+		border: 1px solid var(--surface-border);
+		background: var(--color3);
+		color: var(--color1);
+		box-shadow: 1px 1px 10px var(--shadow);
+		font: inherit;
+		font-size: 0.9em;
+		cursor: pointer;
+		opacity: 0;
+		transform: translateY(12px);
+		pointer-events: none;
+		transition: opacity 0.25s ease, transform 0.25s ease;
+	}
+
+	#ref-return.visible {
+		opacity: 1;
+		transform: none;
+		pointer-events: auto;
+	}
+
+	#ref-return i {
+		margin-right: 6px;
 	}
 
 	li.ref-flash {

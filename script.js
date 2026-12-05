@@ -149,6 +149,37 @@
 
 //navigation bar HTML insertion and addition of "active-link" class to current page for styling purposes
 $('trevorkafka-nav').load('/snippets/navigation.html', function() {
+        // the headshot in the left end: the bar's height inside its border (where the photo is placed from), for its size and the name's room
+        var bar = document.querySelector('.navbar.nav-has-photo');
+        if (bar) {
+            var setH = function () { var b = parseFloat(getComputedStyle(bar).borderTopWidth) || 0; bar.style.setProperty('--nav-h', (bar.getBoundingClientRect().height - 2 * b) + 'px'); };
+            // the photo only while the links fit on one line: tried with it, and left out if they'd
+            // wrap (a linked visitor's bar has more links), so the bar never grows for it
+            var links = function () { return [].filter.call(bar.querySelectorAll('.flexcontainer > a, .flexcontainer > .nav-dropdown'), function (e) { return e.offsetParent && getComputedStyle(e).position !== 'absolute'; }); };
+            var wraps = function () { var l = links(); if (l.length < 2) return false; var t = l[0].getBoundingClientRect().top; return l.some(function (e) { return Math.abs(e.getBoundingClientRect().top - t) > 4; }); };
+            // still two lines without it (a narrow phone): the light/dark circle keeps the one-line size,
+            // centred in the right end, rather than growing with the bar
+            var oneLine = 0;
+            var fit = function () {
+                bar.classList.remove('nav-photo-off', 'nav-wrapped'); bar.style.removeProperty('--nav-h1');
+                if (wraps()) bar.classList.add('nav-photo-off');
+                var w = wraps(); bar.classList.toggle('nav-wrapped', w);
+                setH();
+                var cur = parseFloat(bar.style.getPropertyValue('--nav-h')) || 0;
+                if (!w) oneLine = cur;
+                else { var l = links()[0], cs = getComputedStyle(bar.querySelector('.navbar-elements') || bar); bar.style.setProperty('--nav-h1', (oneLine || (l ? l.getBoundingClientRect().height + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) : cur)) + 'px'); }
+            };
+            fit();
+            if (window.ResizeObserver) new ResizeObserver(setH).observe(bar);
+            var fq = 0, queueFit = function () { clearTimeout(fq); fq = setTimeout(fit, 30); };
+            window.addEventListener('resize', queueFit);
+            if (window.MutationObserver) new MutationObserver(queueFit).observe(bar.querySelector('.navbar-elements') || bar, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'href'] });
+            if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueFit);
+            // (and whenever the links' own box changes size: a late web font, a link swapped in)
+            var fc = bar.querySelector('.flexcontainer');
+            if (fc && window.ResizeObserver) new ResizeObserver(queueFit).observe(fc);
+            if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', queueFit);
+        }
         // Bare "/" (e.g. www.trevorkafka.com with no /index.html) yields an empty
         // page name, so treat that as the homepage.
         var id = window.location.pathname.split("/").pop().split(".")[0] || "index";
@@ -244,6 +275,52 @@ function faqClose(det) {
   clearTimeout(det._faqTimer);
   det._faqTimer = setTimeout(() => { det.open = false; faqCleanup(det, anim); }, FAQ_ANIM_MS);
 }
+
+// Other <details> (e.g. "Show intermediate steps" in articles) get a softer,
+// Apple-style ease: the height glides with a decelerating curve while the
+// content fades and drifts into place. Each panel opens independently.
+const SMOOTH_MS = 450;
+const SMOOTH_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+
+function smoothToggle(det) {
+  const opening = !det.open;
+  const startH = det.offsetHeight;
+  det.open = true;
+  const openH = det.offsetHeight;
+  det.open = false;
+  const closedH = det.offsetHeight;   // measured closed, since summary styling differs when open
+  det.open = true;
+  const content = [...det.children].filter(el => el.tagName !== 'SUMMARY');
+  det.dataset.smoothBusy = '1';
+  det.style.overflow = 'hidden';
+  const anims = [det.animate(
+    [{ height: startH + 'px' }, { height: (opening ? openH : closedH) + 'px' }],
+    { duration: SMOOTH_MS, easing: SMOOTH_EASE, fill: 'forwards' }
+  )];
+  content.forEach(el => anims.push(el.animate(
+    opening
+      ? [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }]
+      : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-6px)' }],
+    { duration: opening ? SMOOTH_MS : SMOOTH_MS * 0.6, easing: SMOOTH_EASE, fill: 'forwards' }
+  )));
+  clearTimeout(det._smoothTimer);
+  det._smoothTimer = setTimeout(() => {
+    if (!opening) det.open = false;
+    anims.forEach(a => a.cancel());
+    det.style.overflow = '';
+    delete det.dataset.smoothBusy;
+  }, SMOOTH_MS);
+}
+
+document.querySelectorAll('details').forEach(det => {
+  if (det.matches('div.FAQ > details')) return;   // FAQ panels have their own accordion below
+  const summary = det.querySelector('summary');
+  if (!summary || FAQ_REDUCED) return;
+  summary.addEventListener('click', function (e) {
+    e.preventDefault();
+    if (!det.dataset.smoothBusy) smoothToggle(det);
+  });
+});
 
 All_Details.forEach(det => {
   const summary = det.querySelector('summary');
@@ -429,12 +506,53 @@ $(document).ready(function() {
 //
 // <a class="ref" href="#some-id"></a> is filled in with the number of the
 // <li id="some-id"> it points to, so references renumber if the list changes.
+// After following one, a floating button (bottom right) returns the reader to
+// the reference they clicked; it goes away once used or once they scroll back.
+var refReturnBtn = null, refReturnFrom = null;
+function hideRefReturn() {
+    if (refReturnBtn) refReturnBtn.classList.remove('visible');
+    refReturnFrom = null;
+}
+function showRefReturn(link) {
+    if (!refReturnBtn) {
+        refReturnBtn = document.createElement('button');
+        refReturnBtn.type = 'button';
+        refReturnBtn.id = 'ref-return';
+        refReturnBtn.innerHTML = '<i class="fa-solid fa-arrow-down" aria-hidden="true"></i> Back to reading';
+        refReturnBtn.addEventListener('click', function() {
+            var from = refReturnFrom;
+            hideRefReturn();
+            if (from) from.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+        document.body.appendChild(refReturnBtn);
+        // hide once the reader is back near the link on their own
+        window.addEventListener('scroll', function() {
+            if (!refReturnFrom || refReturnBtn.dataset.settling) return;
+            var r = refReturnFrom.getBoundingClientRect();
+            if (r.top > 0 && r.bottom < window.innerHeight) hideRefReturn();
+        }, { passive: true });
+    }
+    refReturnFrom = link;
+    // ignore the scroll we're about to start toward the assumptions box
+    refReturnBtn.dataset.settling = '1';
+    setTimeout(function() { delete refReturnBtn.dataset.settling; }, 1200);
+    refReturnBtn.classList.add('visible');
+}
+// A list inside [data-ref-prefix="A"] is numbered A1, A2, ... (marker and
+// references alike), so it can't be confused with numbered equations.
+function refLabel(li) {
+    var start = parseInt(li.parentElement.getAttribute('start'), 10);
+    var index = Array.prototype.indexOf.call(li.parentElement.children, li);
+    var scope = li.closest('[data-ref-prefix]');
+    return (scope ? scope.getAttribute('data-ref-prefix') : '') + ((isNaN(start) ? 1 : start) + index);
+}
+document.querySelectorAll('[data-ref-prefix] ol > li').forEach(function(li) {
+    li.setAttribute('data-label', refLabel(li));
+});
 document.querySelectorAll('a.ref[href^="#"]').forEach(function(a) {
     var li = document.getElementById(a.getAttribute('href').slice(1));
     if (!li || li.tagName !== 'LI' || !li.parentElement) return;
-    var start = parseInt(li.parentElement.getAttribute('start'), 10);
-    var index = Array.prototype.indexOf.call(li.parentElement.children, li);
-    a.textContent = (isNaN(start) ? 1 : start) + index;
+    a.textContent = refLabel(li);
 
     // Clicking scrolls to the enclosing [data-ref-box] (or the item itself),
     // then flashes the item twice once the scroll has settled.
@@ -452,6 +570,7 @@ document.querySelectorAll('a.ref[href^="#"]').forEach(function(a) {
             li.classList.add('ref-flash');
         }
         if (inView) return flash();
+        showRefReturn(a);
         window.addEventListener('scrollend', flash, { once: true });
         setTimeout(flash, 1000); // browsers without scrollend
         target.scrollIntoView({ behavior: 'smooth', block: 'center' });

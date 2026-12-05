@@ -20,9 +20,6 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
 	<script type="text/javascript" src="/script.js" defer></script>
 	<script src="/lesson-bar.js"></script> <!-- next-lesson bar for signed-in students -->
-
-	<!-- MathJax (SVG output) for the package-total formula -->
-	<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js" id="MathJax-script" async></script>
 </head>
 
 <body>
@@ -85,18 +82,20 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 		<p style="font-family: Freeman, sans-serif; font-size: 120%; color: var(--color1); margin-top: -0.5em;">Prepay for lessons and save</p>
 
 		<p style="display: flex; flex-wrap: wrap; gap: 8px;">
-			<a href="#pricing" style="text-decoration: none;"><span class="package-pill tk-table-frame" style="color: #F5EEE2; font-family: Freeman, sans-serif; font-size: 110%; padding: 6px 16px; border-radius: 100px; display: inline-block;">10 lessons: 5% off</span></a>
-			<a href="#pricing" style="text-decoration: none;"><span class="package-pill tk-table-frame" style="color: #F5EEE2; font-family: Freeman, sans-serif; font-size: 110%; padding: 6px 16px; border-radius: 100px; display: inline-block;">20 lessons: 10% off</span></a>
-			<a href="#pricing" style="text-decoration: none;"><span class="package-pill tk-table-frame" style="color: #F5EEE2; font-family: Freeman, sans-serif; font-size: 110%; padding: 6px 16px; border-radius: 100px; display: inline-block;">40 lessons: 15% off</span></a>
+			<a href="#pricing" style="text-decoration: none;"><span class="package-pill tk-table-frame" style="color: #F5EEE2; font-family: Freeman, sans-serif; font-size: 110%; padding: 6px 16px; border-radius: 100px; display: inline-block;">600 minutes: 5% off</span></a>
+			<a href="#pricing" style="text-decoration: none;"><span class="package-pill tk-table-frame" style="color: #F5EEE2; font-family: Freeman, sans-serif; font-size: 110%; padding: 6px 16px; border-radius: 100px; display: inline-block;">1,200 minutes: 10% off</span></a>
+			<a href="#pricing" style="text-decoration: none;"><span class="package-pill tk-table-frame" style="color: #F5EEE2; font-family: Freeman, sans-serif; font-size: 110%; padding: 6px 16px; border-radius: 100px; display: inline-block;">2,400 minutes: 15% off</span></a>
 		</p>
 
 		<img class="photo glow-shadow" src="/media/TK indonesia.png" alt="Trevor Kafka headshot in Indonesia" width="1939" height="1939" style="float: right; width: min(180px, 38vw); height: auto; border-radius: 100%; margin: 0 0 15px 25px;">
 
-		<p>Planning to work together for the long haul? Buy your lessons in a package and <strong>save on every lesson</strong>. The more lessons you purchase up front, the bigger your discount, up to <strong>15% off</strong>. Just email me at <trevorkafka-email></trevorkafka-email> to set up a package.</p>
+		<p>Planning to work together for the long haul? Buy your lesson time in a package and <strong>save on every lesson</strong>. The more time you buy up front, the bigger your discount, up to <strong>15% off</strong>. Just email me at <trevorkafka-email></trevorkafka-email> to set up a package.</p>
 
 		<h2 id="pricing" style="scroll-margin-top: 95px">Package Options</h2>
 
-		<p>Buy your lessons in a package of <strong>10, 20, or 40</strong>, paid up front, and your per-lesson rate is discounted accordingly. The more lessons you buy, the bigger the discount, and you schedule the lessons at your own pace within the package's expiration window.</p>
+		<p>Buy a package of <strong>600, 1,200, or 2,400 minutes</strong> of lesson time, paid up front, and your hourly rate is discounted accordingly. The more minutes you buy, the bigger the discount, and you schedule lessons at your own pace within the package's expiration window.</p>
+
+		<p>The minutes work for lessons of any length. A 90-minute lesson uses 90 minutes from your package and a 45-minute lesson uses 45, so you can mix and match as you go.</p>
 
 		<div class="tk-table-frame pkg-table" style="width: fit-content; max-width: 100%; margin: 2em auto 2em auto; border-radius: 10px; overflow: hidden; border: solid 1px white;">
 		<table style="border-collapse: collapse;">
@@ -109,17 +108,17 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 			</thead>
 			<tbody>
 				<tr>
-					<td style="padding: 12px 20px; white-space: nowrap;">10 lessons</td>
+					<td style="padding: 12px 20px; white-space: nowrap;" data-min="600">600 minutes</td>
 					<td style="padding: 12px 20px;"><strong class="color" style="font-family: Freeman, sans-serif; font-size: 115%; line-height: 1;">5% off</strong></td>
 					<td style="padding: 12px 20px; white-space: nowrap;">90 days</td>
 				</tr>
 				<tr style="background-color: var(--color4light);">
-					<td style="padding: 12px 20px; white-space: nowrap;">20 lessons</td>
+					<td style="padding: 12px 20px; white-space: nowrap;" data-min="1200">1,200 minutes</td>
 					<td style="padding: 12px 20px;"><strong class="color" style="font-family: Freeman, sans-serif; font-size: 115%; line-height: 1;">10% off</strong></td>
 					<td style="padding: 12px 20px; white-space: nowrap;">180 days</td>
 				</tr>
 				<tr>
-					<td style="padding: 12px 20px; white-space: nowrap;">40 lessons</td>
+					<td style="padding: 12px 20px; white-space: nowrap;" data-min="2400">2,400 minutes</td>
 					<td style="padding: 12px 20px;"><strong class="color" style="font-family: Freeman, sans-serif; font-size: 115%; line-height: 1;">15% off</strong></td>
 					<td style="padding: 12px 20px; white-space: nowrap;">365 days</td>
 				</tr>
@@ -127,11 +126,53 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 		</table>
 		</div>
 
-		<p>The package price is determined by the following formula.</p>
+		<p>As always, your lesson price is based on your chosen <a href="/index.html#lesson-lengths">lesson length</a> and <a href="/index.html#pricing-faq">lesson rate</a>. <span id="pkg-own-note">Families can <a href="/login.html#next-lesson-box">link this browser</a> on the Login page to see their own package prices in the table.</span></p>
 
-		<p>\[ \text{package price} = \text{package size} \times \text{lesson price} \times \left(1 - \frac{\text{discount}}{100} \right) \]</p>
-		
-		<p>As always, your lesson price is based on your chosen <a href="/index.html#lesson-lengths">lesson length</a> and <a href="/index.html#pricing-faq">lesson rate</a>.</p>
+		<script>
+		// A linked family (the email sign-in link, see lesson-bar.js) sees each student's
+		// own package prices as extra columns: their hourly rate after the discount, and
+		// below it the package's minutes at that rate. Nothing shows for anyone else.
+		(function () {
+			var API = 'https://script.google.com/macros/s/AKfycbz0z19vvsQdhKimWMDE9T2rO-bX88sMF_DhYBMal9B7enM4x6WSHoNzjacXZPrml7X3/exec';   // same web app as lesson-bar.js
+			// ?sample: made-up prices, to preview the column without a linked browser
+			var sample = new URLSearchParams(location.search).has('sample');
+			var token = null;
+			try { token = localStorage.getItem('tk-lesson-token'); } catch (e) {}
+			if (!token && !sample) return;
+			var money = function (x) { var c = Math.round(x * 100) % 100; return '$' + x.toLocaleString('en-US', { minimumFractionDigits: c ? 2 : 0, maximumFractionDigits: c ? 2 : 0 }); };
+			(sample ? Promise.resolve({ family: [{ id: 'demo', name: 'Ava Sample', rate: 185, mode: 'Hourly', len: 60 }] })
+				: fetch(API + '?' + new URLSearchParams({ action: 'next', token: token, billing: '1' }), { cache: 'no-store' })
+				.then(function (r) { return r.ok ? r.json() : null; }))
+				.then(function (d) {
+					// a student whose lessons someone else pays for: no prices, and no "link to see your prices" either
+					if (d && d.prices === false) { var own = document.getElementById('pkg-own-note'); if (own) own.hidden = true; return; }
+					var fam = (d && d.family || []).filter(function (s) { return s.rate > 0; });
+					var table = document.querySelector('.pkg-table table');
+					if (!fam.length || !table) return;
+					table.parentElement.style.overflowX = 'auto';   // the extra columns scroll inside the frame on a phone, not clipped
+					var note = document.getElementById('pkg-own-note');
+					if (note) note.textContent = sample ? 'Sample prices (made up: $185 an hour). Linked families see their own here.' : fam.length > 1 ?'The last columns show each student\'s own package prices.' : 'The last column shows your own package prices.';
+					fam.forEach(function (s) {
+						// a per-lesson rate becomes an hourly one through their usual lesson length
+						var hourly = /hour/i.test(s.mode || 'Hourly'), len = s.len || 60;
+						var perHour = hourly ? s.rate : s.rate * 60 / len;
+						var first = String(s.name || '').split(/\s+/)[0];
+						var th = document.createElement('th');
+						th.style.cssText = 'padding: 14px 20px; text-align: left;';
+						th.innerHTML = (sample ? 'Sample prices' : fam.length > 1 ? first + '’s price' : 'Your price') + '<br><span style="font-weight: normal; font-size: 85%;">per hour</span>';
+						table.querySelector('thead tr').appendChild(th);
+						table.querySelectorAll('tbody tr').forEach(function (tr) {
+							var mins = Number(tr.cells[0].dataset.min), off = parseInt(tr.cells[1].textContent, 10) / 100;
+							var td = document.createElement('td');
+							td.style.cssText = 'padding: 12px 20px; white-space: nowrap;';
+							td.innerHTML = '<strong style="font-size: 110%;">' + money(perHour * (1 - off)) + ' / hour</strong><br><span style="font-size: 85%; opacity: 0.8;">' + money(mins / 60 * perHour * (1 - off)) + ' for the package</span>';
+							tr.appendChild(td);
+						});
+					});
+				})
+				.catch(function () { /* offline, or not linked any more: the table stays as it is */ });
+		})();
+		</script>
 
 		<div class="cta-email tk-table-frame">
 			<i class="fa-solid fa-envelope"></i>Email <trevorkafka-email></trevorkafka-email> to request a package discount.
@@ -142,7 +183,7 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 		<ul>
 			<li>Packages are sold on a <strong>per-student basis</strong> and cannot be shared between students.</li>
 			<li>Each package must be used within its <strong>expiration window</strong>, counted from the date of purchase.</li>
-			<li>Package lessons follow my standard <a href="/login.html#cancellation-policy">24-hour cancellation policy</a>.</li>
+			<li>Lessons paid from a package follow my standard <a href="/login.html#cancellation-policy">24-hour cancellation policy</a>.</li>
 		</ul>
 
 		<p>Questions? Feel free to reach out via email at any time at <trevorkafka-email></trevorkafka-email>.</p>

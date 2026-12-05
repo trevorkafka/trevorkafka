@@ -22,5 +22,3 @@ _private/
 esl-zh.html
 fonts/zh-*.woff2
 
-# private student lessons portal draft (localhost only; magic-link login not built yet)
-lessons.html

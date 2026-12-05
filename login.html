@@ -56,7 +56,7 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 				z-index: 0;
 			}
 			@keyframes widget-spin { to { transform: rotate(360deg); } }
-			/* The two links sit above the login box: side by side when they fit,
+			/* The two links sit under the login box and notes: side by side when they fit,
 			   stacked and centred when they do not. */
 			.login-links {
 				display: flex;
@@ -64,7 +64,7 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 				justify-content: center;
 				align-items: stretch;
 				gap: 0;
-				margin-bottom: 0.5em;
+				margin-top: 1em;
 				/* wider than the 500px login column, so both fit on one line when
 				   the screen allows; they wrap and centre when it does not */
 				width: min(620px, 92vw);
@@ -76,19 +76,62 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 			.login-links .button div { margin: 6px; }
 
 			/* no heading follows the announcement here, so its negative margins
-			   would pull the links up under it */
+			   would pull the login tabs up under it */
 			#announcement-box { margin-bottom: 20px !important; }
 			#announcement-pill-wrap { margin-bottom: 0; }
 
-			/* One 500px column; from 960px wide the sign-in box and notes sit to
-			   the right of the TutorBird login */
+			/* One 500px column: the two sign-ins as tabs, the notes under them */
 			.login-wrap { max-width: 500px; margin: 0 auto 1em; }
-			.login-side { margin-top: 20px; }
-			@media (min-width: 960px) {
-				.login-wrap { max-width: 880px; }
-				.login-cols { display: grid; grid-template-columns: 500px minmax(0, 1fr); gap: 28px; align-items: start; }
-				.login-side { margin-top: 0; }
+			.login-tabs-box { margin-top: 1em; }   /* the room the two links used to give it */
+
+			/* TutorBird login | trevorkafka.com login: one segmented switch (like
+			   the List | Month | Week switch), the tab shown filled in */
+			.login-tabs { position: relative; display: flex; margin: 0 0 12px; padding: 3px; gap: 2px; font-size: 0.95em; border: 1px solid var(--color4); border-radius: 999px; }
+			.login-tabs > [role="tab"] {
+				position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+				flex: 1 1 auto; min-width: 0; margin: 0; padding: 6px 12px; overflow-wrap: anywhere; font: inherit; line-height: 1.25; color: var(--color1);
+				background: none; border: 0; border-radius: 999px; cursor: pointer; transition: background 0.2s ease, color 0.25s ease;
 			}
+			.login-tabs > [role="tab"][aria-selected="false"]:hover { background: var(--tint-2); }
+			.login-tabs > [role="tab"][aria-selected="true"] { color: var(--color3); font-weight: bold; }   /* on the site's brown (--color1) */
+			.login-tabs > [role="tab"]:focus-visible { outline: 2px solid var(--defaultlink, #d46a53); outline-offset: 2px; }
+			/* the terracotta pill: one element under the tabs that slides to the chosen one
+			   (placed by the script; no slide on page load, nor with reduced motion) */
+			.login-tabs .lt-ind { position: absolute; z-index: 0; left: 0; top: 3px; height: calc(100% - 6px); width: 0; border-radius: 999px; background: var(--color1); pointer-events: none; }
+			.login-tabs.lt-anim .lt-ind { transition: transform 0.25s ease, width 0.25s ease, height 0.25s ease, top 0.25s ease; }
+			/* each tab's icon, in a small circle on a light disc (visible on the terracotta pill and in dark mode) */
+			/* the logos on no backing: the toucan and the site's mark (media/tk-mark.png, cut from the icon's white) */
+			.login-tabs .lt-ico { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.25em; height: 1.25em; }
+			.login-tabs .lt-ico img { display: block; width: 1.15em; height: 1.15em; }
+			/* dark page: the dark toucan gets a thin cream edge */
+			:root[data-theme="dark"] .login-tabs .lt-ico img.lt-tb { filter: drop-shadow(0 0 0.6px #F5EEE2) drop-shadow(0 0 0.6px #F5EEE2); }
+			@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .login-tabs .lt-ico img.lt-tb { filter: drop-shadow(0 0 0.6px #F5EEE2) drop-shadow(0 0 0.6px #F5EEE2); } }
+			/* the panel coming in from the side of the tab chosen */
+			@keyframes lt-from-right { from { opacity: 0; transform: translateX(14px); } }
+			@keyframes lt-from-left { from { opacity: 0; transform: translateX(-14px); } }
+			.login-panel.lt-in-right { animation: lt-from-right 0.25s ease; }
+			.login-panel.lt-in-left { animation: lt-from-left 0.25s ease; }
+			@media (prefers-reduced-motion: reduce) {
+				.login-tabs > [role="tab"], .login-tabs.lt-anim .lt-ind { transition: none; }
+				.login-panel.lt-in-right, .login-panel.lt-in-left { animation: none; }
+			}
+			/* phones: a little smaller, so both labels fit (wrapping onto two lines if not) */
+			@media (max-width: 480px) { .login-tabs { font-size: 0.85em; } .login-tabs > [role="tab"] { padding: 6px 8px; } }
+			/* narrow phones: two equal halves, each one line ("TutorBird" | "trevorkafka.com", the
+			   "login" left off, the logos say it), and "beta" a small
+			   badge on the second tab's top edge */
+			@media (max-width: 520px) {
+				.login-tabs { margin-top: 8px; }
+				.login-tabs > [role="tab"] { flex: 1 1 0; white-space: nowrap; overflow-wrap: normal; padding: 8px 6px; }
+				.login-tabs .lt-login { display: none; }
+				.login-tabs .ls-beta { position: absolute; top: -9px; right: 10px; z-index: 2; font-size: 9px; padding: 1px 6px; line-height: 1.4; box-shadow: 0 0 0 2px var(--color3); }
+			}
+			/* the same small blue pill as the sign-in box's "beta" */
+			.login-tabs .ls-beta { background: #d9e6f5; color: #1f5a96; font-family: Arial, sans-serif; font-size: 70%; font-weight: bold; letter-spacing: 0.05em; padding: 1px 7px; border-radius: 999px; vertical-align: middle; white-space: nowrap; }
+			:root[data-theme="dark"] .login-tabs .ls-beta { background: #1f3550; color: #9cc6f2; }
+			@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .login-tabs .ls-beta { background: #1f3550; color: #9cc6f2; } }
+			.login-panel[hidden] { display: none; }
+			.login-panel #next-lesson-box { margin-bottom: 0; }
 
 			.login-notes {
 				list-style: none;
@@ -104,11 +147,16 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 				grid-template-columns: 1.5em 1fr;
 				gap: 0 9px;
 			}
-			.login-notes li i {
+			/* the icon (an <i>, or the <svg> Font Awesome's script swaps in), centred in its
+			   column and on the first line of the text */
+			.login-notes li > :first-child {
 				color: var(--defaultlink, #d46a53);
-				margin-top: 3px;
-				justify-self: start;
+				justify-self: center;
+				align-self: start;
+				height: 1lh;
+				display: flex; align-items: center; justify-content: center;
 			}
+			.login-notes li > svg:first-child { height: 1em; margin-top: calc((1lh - 1em) / 2); }
 		</style>
 
 		<!-- <div style="border: solid 1px black; border-radius: 5px; line-height: 24px; padding: 10px; margin: 20px; background-color: #FFFFFF80; text-align: center; animation: fadeColors 0.4s ease-in-out 4;">
@@ -116,17 +164,13 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 		</div> -->
 
 		<div class="login-wrap">
-			<div class="login-links">
-				<a href="availability.html" class="button subtle">
-					<div align="center"><i class="fa-solid fa-calendar-days"></i> Preview my 90-day availability</div>
-				</a>
-				<a href="student-info.html" class="button subtle">
-					<div align="center"><i class="fa-solid fa-circle-info"></i> Student information &amp; FAQ</div>
-				</a>
+			<div class="login-tabs-box">
+			<div class="login-tabs" role="tablist" aria-label="Sign in">
+				<span class="lt-ind" aria-hidden="true"></span>
+				<button type="button" role="tab" id="login-tab-portal" aria-label="TutorBird login" aria-controls="login-panel-portal" aria-selected="true" tabindex="0"><span class="lt-ico"><img class="lt-tb" src="media/referral/tutorbird.png" alt="" width="16" height="16"></span><span>TutorBird<span class="lt-login"> login</span></span></button>
+				<button type="button" role="tab" id="login-tab-tk" aria-label="trevorkafka.com login (beta)" aria-controls="login-panel-tk" aria-selected="false" tabindex="-1"><span class="lt-ico"><img class="lt-mark" src="media/tk-mark.png" alt="" width="16" height="16"></span><span class="ls-beta">beta</span><span>trevorkafka.com<span class="lt-login"> login</span></span></button>
 			</div>
-
-			<div class="login-cols">
-			<div class="login-main">
+			<div class="login-panel" role="tabpanel" id="login-panel-portal" aria-labelledby="login-tab-portal">
 			<div class="tk-table-frame" style="border: solid 1.5px var(--surface-border); border-radius: 20px; overflow: hidden;">
 			<div class="invert-in-dark" style="background-color: white; border-radius: 20px; padding: 20px; position: relative; min-height: 120px;">
 				<div id="login-widget-spinner" class="widget-spinner"></div>
@@ -153,14 +197,89 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 				})();
 			</script>
 			</div>
-			<div class="login-side">
+			<!-- the site's own sign-in (lesson-bar.js fills #next-lesson-box, shown or not) -->
+			<div class="login-panel" role="tabpanel" id="login-panel-tk" aria-labelledby="login-tab-tk" hidden>
 			<div id="next-lesson-box"></div>
+			</div>
+			<script>
+				// The two tabs. The last one chosen is remembered; a signed-in
+				// student, a magic link (?signin=), a ?lessonbar= preview or a link
+				// to #next-lesson-box opens the trevorkafka.com login tab instead;
+				// login.html#tutorbird always opens the TutorBird login tab.
+				(function () {
+					var KEY = 'tk-login-tab';
+					var tabs = Array.prototype.slice.call(document.querySelectorAll('.login-tabs [role="tab"]'));
+					var ids = { portal: 'login-tab-portal', tk: 'login-tab-tk' };
+					function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+					var list = document.querySelector('.login-tabs'), ind = list.querySelector('.lt-ind');
+					// the pill under the chosen tab (it slides there once the page has loaded)
+					function place() {
+						var t = list.querySelector('[aria-selected="true"]');
+						if (!t) return;
+						ind.style.transform = 'translateX(' + t.offsetLeft + 'px)';
+						ind.style.width = t.offsetWidth + 'px';
+						ind.style.top = t.offsetTop + 'px';
+						ind.style.height = t.offsetHeight + 'px';
+					}
+					function show(which, save, focus, anim) {
+						var was = list.querySelector('[aria-selected="true"]');
+						tabs.forEach(function (t, i) {
+							var on = t.id === ids[which];
+							t.setAttribute('aria-selected', on ? 'true' : 'false');
+							t.tabIndex = on ? 0 : -1;
+							var panel = document.getElementById(t.getAttribute('aria-controls'));
+							panel.hidden = !on;
+							panel.classList.remove('lt-in-right', 'lt-in-left');
+							if (on && anim && was && was !== t) { void panel.offsetWidth; panel.classList.add(tabs.indexOf(was) < i ? 'lt-in-right' : 'lt-in-left'); }
+							if (on && focus) t.focus();
+						});
+						if (anim) list.classList.add('lt-anim');
+						place();
+						if (save) try { localStorage.setItem(KEY, which); } catch (e) {}
+					}
+					if (window.ResizeObserver) new ResizeObserver(place).observe(list);
+					ind.addEventListener('transitionend', function () { list.classList.remove('lt-anim'); });
+					function which(t) { return t.id === ids.tk ? 'tk' : 'portal'; }
+					tabs.forEach(function (t, i) {
+						t.addEventListener('click', function () { show(which(t), true, false, true); });
+						t.addEventListener('keydown', function (e) {
+							var j = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[e.key];
+							if (j === undefined) return;
+							e.preventDefault();
+							show(which(tabs[(j + tabs.length) % tabs.length]), true, true, true);
+						});
+					});
+					var q = new URLSearchParams(location.search);
+					var signedIn = !!get('tk-lesson-token');
+					var account = signedIn || q.has('signin') || q.has('lessonbar') || location.hash === '#next-lesson-box';
+					var tb = location.hash === '#tutorbird';   // "TutorBird login" links from other pages
+					show(tb ? 'portal' : account ? 'tk' : (get(KEY) === 'tk' ? 'tk' : 'portal'), false);
+					// signing in here (or in another tab) brings the account tab forward once
+					document.addEventListener('lessonbar:change', function (e) {
+						var on = !!(e.detail && e.detail.signedIn);
+						if (on && !signedIn && location.hash !== '#tutorbird') show('tk', false, false, true);
+						signedIn = on;
+					});
+					addEventListener('hashchange', function () { if (location.hash === '#next-lesson-box') show('tk', false, false, true); else if (location.hash === '#tutorbird') show('portal', false, false, true); });
+					// web fonts arriving change the tabs' widths
+					if (document.fonts) document.fonts.ready.then(place);
+				})();
+			</script>
+			</div>
 			<ul class="login-notes">
 				<li><i class="fa-solid fa-user-plus"></i><span>Accounts are automatically created when registering for a <a href="call.html">free intro call</a>.</span></li>
 				<li><i class="fa-solid fa-envelope"></i><span>To change your lesson length or set up weekly-recurring lessons, email <trevorkafka-email></trevorkafka-email>.</span></li>
 				<li><i class="fa-solid fa-hourglass-half"></i><span>Don’t see a time that works for you? Email me at <trevorkafka-email></trevorkafka-email> to ask to be waitlisted for your preferred day and time, and I’ll let you know if it opens up.</span></li>
 			</ul>
-			</div>
+
+			<!-- under the sign-ins and their notes -->
+			<div class="login-links">
+				<a href="availability.html" class="button subtle">
+					<div align="center"><i class="fa-solid fa-calendar-days"></i> Preview my 90-day availability</div>
+				</a>
+				<a href="student-info.html" class="button subtle">
+					<div align="center"><i class="fa-solid fa-circle-info"></i> Student information &amp; FAQ</div>
+				</a>
 			</div>
 		</div>
 

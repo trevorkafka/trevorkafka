@@ -1,3 +1,4 @@
+<!-- Previous announcement (Nov 8, 2026), kept for reuse: -->
 <!-- <div class="announcement tk-table-frame" id="announcement-box" style="background: var(--color3); padding: 15px 40px 0px 15px; border-radius: 10px; border: solid 1.5px var(--surface-border); margin-bottom: -20px; position: relative">
 	<button type="button" id="announcement-collapse" aria-label="Collapse announcement" title="Collapse"><i class="fa-solid fa-xmark"></i></button>
 	<p>
@@ -12,6 +13,21 @@
 <div style="padding-bottom: 1em" class="announcement-pill-wrap announcement" id="announcement-pill-wrap" hidden>
 	<button type="button" id="announcement-pill" class="tk-table-frame" aria-label="Show announcement"><i class="fa-solid fa-bullhorn"></i>Announcement</button>
 </div> -->
+
+<!-- The new booking page (live Sat, Dec 5, 2026) -->
+<div class="announcement tk-table-frame" id="announcement-box" style="background: var(--color3); padding: 15px 40px 0px 15px; border-radius: 10px; border: solid 1.5px var(--surface-border); margin-bottom: -20px; position: relative">
+	<button type="button" id="announcement-collapse" aria-label="Collapse announcement" title="Collapse"><i class="fa-solid fa-xmark"></i></button>
+	<p>
+		<strong><i class="fa-solid fa-bullhorn" style="margin-right: 0.5em"></i>Announcement (Sat, Dec 5, 2026):</strong>
+	</p>
+	<p style="margin-top: 5px; padding-bottom: 15px">
+		<span class="announcement-new announcement-beta">beta</span> Current students are encouraged to try the new <a href="/lessons.html">Book Lessons</a> page, an optional alternative way to manage your lesson schedule, built for ease of use: pick a time and lesson length on my calendar, reschedule or cancel, or join the waitlist. Everything still goes through TutorBird, which works the same as always.
+	</p>
+</div>
+
+<div style="padding-bottom: 1em" class="announcement-pill-wrap announcement" id="announcement-pill-wrap" hidden>
+	<button type="button" id="announcement-pill" class="tk-table-frame" aria-label="Show announcement"><i class="fa-solid fa-bullhorn"></i>Announcement</button>
+</div>
 
 <style>
 	#announcement-box {
@@ -42,6 +58,13 @@
 			background: #4d2320;
 			color: #ff9a8c;
 		}
+	}
+
+	/* "BETA" chip: the site's blue beta pill (as on the login tabs) */
+	#announcement-box .announcement-beta { background: #d9e6f5; color: #1f5a96; }
+	:root[data-theme="dark"] #announcement-box .announcement-beta { background: #1f3550; color: #9cc6f2; }
+	@media (prefers-color-scheme: dark) {
+		:root:not([data-theme="light"]) #announcement-box .announcement-beta { background: #1f3550; color: #9cc6f2; }
 	}
 
 	/* the leading "Announcement (...)" label matches the collapsed pill's look */

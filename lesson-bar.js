@@ -27,6 +27,8 @@
 	var STALE_MS = 15 * 60 * 1000;   // a saved answer older than this isn't shown as fact
 	var RECHECK_MS = 60 * 1000;      // back on the page after this long: ask again
 	var MANUAL_GAP_MS = 10 * 1000;   // the refresh button works this often
+	// Signed in, the navbar's Login becomes Book Lessons (lessons.html), and the booking extras show
+	var BOOK_LIVE = true;
 
 	var store = {
 		get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -35,6 +37,11 @@
 	};
 	var params = new URLSearchParams(location.search);
 	var preview = params.get('lessonbar');
+	// the Book page (lessons.html, <html data-lb-page="book">) draws the family's
+	// lessons on its own calendar and is where booking happens: no calendar hook,
+	// no "Browse Availability" button there
+	var BOOK_PAGE = document.documentElement.getAttribute('data-lb-page') === 'book';
+	var fed = null;   // a page's own (sample) data, from lessonBar.feed()
 	var state = { data: null, at: 0, failed: false, busy: false, manualAt: 0 };   // data: { email, students, next: {start, end, student} | null, lessons: [{start, end, student}], zoom }
 
 	// ---------- styles ----------
@@ -76,6 +83,7 @@
 		+ '.lesson-bar[data-fit="f8"] :is(.lb-f1, .lb-f2, .lb-f3, .lb-mlong, .lb-f5, .lb-tfull, .lb-f7, .lb-f8) { display: none; }'
 		+ '.lesson-bar:is([data-fit="f6"], [data-fit="f7"], [data-fit="f8"]) .lb-tshort, .lesson-bar[data-fit="f8"] .lb-a8,'
 		+ '.lesson-bar:is([data-fit="f4"], [data-fit="f5"], [data-fit="f6"], [data-fit="f7"], [data-fit="f8"]) .lb-mshort { display: inline; }'
+		+ '@media (max-width: 640px) { .navbar .lb-my { display: none; } }'   // the navbar's "My Class Notes" as "Class Notes" on phones, for room
 		+ '@media (max-width: 640px) { .lesson-bar { min-height: 42px; padding: 6px 14px; font-size: 0.85em; gap: 8px; } .lesson-bar .lb-btn { padding: 0 10px; } }'
 		+ ':root[data-theme="dark"] .lesson-bar { border-bottom: 1px solid #ffffff24; }'
 		+ '@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lesson-bar { border-bottom: 1px solid #ffffff24; } }'
@@ -87,12 +95,16 @@
 		// signed in: My Class Notes takes Get Started's place in the navbar (navNotes)
 		+ 'html.lb-linked .navbar #call:not([data-lb-href]) { visibility: hidden; }'
 		+ 'html.lb-linked .navbar .nav-dropdown-menu #mynotes { display: none; }'
+		+ 'html.lb-linked.lb-book .navbar #login:not([data-lb-href]) { visibility: hidden; }'
 		// its text gets the hero's pink-to-coral gradient (.color in style.css, set in navNotes)
 		// the sign-in box on login.html
 		+ '#next-lesson-box { scroll-margin-top: 140px; margin: 0 0 1em; padding: 16px 20px; border: 1.5px solid var(--surface-border); border-radius: 20px; background: var(--color3); line-height: 1.45; box-shadow: 1px 1px 10px var(--tint-4, #00000020); }'
 		+ ':root[data-theme="dark"] #next-lesson-box { box-shadow: none; }'
 		+ '@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #next-lesson-box { box-shadow: none; } }'
 		+ '#next-lesson-box h3 { margin: 0 0 6px; font-size: 1.1em; }'
+		+ '#next-lesson-box h3.ls-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }'
+		+ '#next-lesson-box .ls-photo { flex: none; width: 52px; height: 52px; }'
+		+ '@media (max-width: 480px) { #next-lesson-box .ls-photo { width: 42px; height: 42px; } #next-lesson-box h3.ls-head { gap: 10px; } }'
 		+ '#next-lesson-box .ls-beta { background: #d9e6f5; color: #1f5a96; font-family: Arial, sans-serif; font-size: 70%; font-weight: bold; letter-spacing: 0.05em; padding: 1px 7px; border-radius: 999px; vertical-align: middle; margin-left: 4px; white-space: nowrap; }'
 		+ ':root[data-theme="dark"] #next-lesson-box .ls-beta { background: #1f3550; color: #9cc6f2; }'
 		+ '@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #next-lesson-box .ls-beta { background: #1f3550; color: #9cc6f2; } }'
@@ -108,6 +120,9 @@
 		+ '#next-lesson-box .ls-acct { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; margin: 6px 0; }'
 		+ '#next-lesson-box .ls-acct .ls-link { flex: none; margin: 0; font-size: 13px; }'
 		+ '#next-lesson-box .ls-err { color: #d4553f; }'
+		+ '#next-lesson-box a.ls-book { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 4px; padding: 8px 16px; border-radius: 999px; background: var(--button-bg); color: var(--button-text, #fff); font-weight: bold; text-decoration: none; transition: background 0.2s; }'
+		+ '#next-lesson-box a.ls-book:hover { background: var(--button-bg-hover); color: var(--button-text, #fff); }'
+		+ '#next-lesson-box a.ls-book i { min-width: 0; }'
 		+ '#next-lesson-box .ls-feedback { margin-top: 10px; }'
 		+ '#next-lesson-box p.ls-status { font-size: 12px; line-height: 18px; opacity: 0.65; }'
 		+ '#next-lesson-box.ls-shut { cursor: pointer; }'
@@ -115,11 +130,17 @@
 		+ '#next-lesson-box .ls-go i { min-width: 0; font-size: 0.75em; }'
 		+ '#next-lesson-box #ls-bonus { margin: 4px 0 0; padding-left: 20px; }'
 		+ '#next-lesson-box #ls-bonus li { margin: 3px 0; font-size: 14px; line-height: 21px; }'
+		+ '#next-lesson-box .ls-extras { margin: 4px 0 10px; padding-left: 20px; text-align: left; }'
+		+ '#next-lesson-box .ls-extras li { margin: 3px 0; font-size: 14px; line-height: 21px; }'
 		+ '#next-lesson-box .ls-opening { animation: ls-open 0.2s ease-out; }'
 		+ '@keyframes ls-open { from { opacity: 0; transform: translateY(-6px); } }'
 		+ '#next-lesson-box .ls-who { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; font-size: 13px; box-sizing: border-box; padding: 3px 4px 3px 9px; border: 1px solid var(--tint-3); border-radius: 999px; background: var(--tint-1); overflow-wrap: anywhere; }'
 		+ '#next-lesson-box .ls-on { flex: none; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 999px; background: #3a9d5d; color: #fff; font-family: Arial, sans-serif; font-size: 11px; font-weight: bold; }'
 		+ '#next-lesson-box .ls-on i { min-width: 0; }'
+		+ '#next-lesson-box .ls-on .ls-tb { display: block; width: 13px; height: 13px; margin: -1px 0 -1px -5px; }'   // the TutorBird bird in place of the tick
+		// dark mode: deep green with near-white text (about 7.5:1; white on the light-mode green is too faint there)
+		+ ':root[data-theme="dark"] #next-lesson-box .ls-on { background: #1f5f32; color: #f2fff5; }'
+		+ '@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #next-lesson-box .ls-on { background: #1f5f32; color: #f2fff5; } }'
 		+ '#next-lesson-box .ls-warn { font-size: 0.85em; font-weight: bold; color: #b02a1e; }'
 		+ ':root[data-theme="dark"] #next-lesson-box .ls-warn { color: #ff9a8c; }'
 		+ '@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #next-lesson-box .ls-warn { color: #ff9a8c; } }'
@@ -139,12 +160,14 @@
 		+ '.mini-cal-day .lb-mini-dot { position: absolute; left: 50%; bottom: 1px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--button-bg); pointer-events: none; }'
 		+ '#next-lesson-box .ls-diagram { display: block; width: 100%; max-width: 280px; height: auto; margin: 10px auto; }'
 		// the contact tab on the right edge, and the panel it opens
-		+ '.ct-tab { position: fixed; right: 0; top: 50%; z-index: 100; transform: translateY(-50%) rotate(180deg); writing-mode: vertical-rl; transform-origin: center; white-space: nowrap;'
+		// (a page with its own side tab moves this one with --lb-ct-top, and sets body.lb-panel-open
+		// while its own panel is open: this tab steps aside then; body.lb-ct-open is the reverse)
+		+ '.ct-tab { position: fixed; right: 0; top: var(--lb-ct-top, 50%); z-index: 100; transform: translateY(-50%) rotate(180deg); writing-mode: vertical-rl; transform-origin: center; white-space: nowrap;'
 		+ ' font: inherit; font-weight: bold; letter-spacing: 0.05em; cursor: pointer; border: none; margin: 0; padding: 14px 8px; border-radius: 0 8px 8px 0;'
 		+ ' background: var(--button-bg); color: var(--button-text, #fff); box-shadow: 1px -1px 8px var(--shadow, #00000030);'
 		+ ' transition: background var(--transitiontime, 0.2s), transform 0.3s cubic-bezier(0.32, 0.72, 0, 1); }'
 		+ '.ct-tab[hidden] { display: none; }'
-		+ '.ct-tab.is-away { transform: translate(calc(100% + 12px), -50%) rotate(180deg); pointer-events: none; }'
+		+ '.ct-tab.is-away, body.lb-panel-open .ct-tab:not(.is-open) { transform: translate(calc(100% + 12px), -50%) rotate(180deg); pointer-events: none; }'
 		+ '.ct-tab:hover { background: var(--button-bg-hover); }'
 		// open, the tab slides in with the panel, on its left edge
 		+ '.ct-tab.is-open { transform: translate(calc(-1 * min(300px, 100vw - 32px)), -50%) rotate(180deg); }'
@@ -157,7 +180,7 @@
 		+ '.ct-panel h3 { display: flex; align-items: center; gap: 10px; }'
 		// centred over the 18px icon column below: (40 - 18) / 2 = 11px out to the left
 		+ '.ct-panel h3 img { flex: none; width: 40px; height: 40px; margin-left: -11px; border-radius: 50%; object-fit: cover; }'
-		+ '.ct-panel { position: fixed; right: 0; top: 50%; z-index: 101; transform: translate(105%, -50%); box-sizing: border-box; width: min(300px, calc(100vw - 32px)); padding: 18px;'
+		+ '.ct-panel { position: fixed; right: 0; top: var(--lb-ct-top, 50%); z-index: 101; transform: translate(105%, -50%); box-sizing: border-box; width: min(300px, calc(100vw - 32px)); padding: 18px;'
 		+ ' border-radius: 12px 0 0 12px; background: var(--color3); color: var(--color1); box-shadow: -2px 2px 16px var(--shadow, #00000030);'
 		+ ' border: 1px solid var(--surface-border); border-right: none; line-height: 1.4; transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1), visibility 0.3s; visibility: hidden; }'
 		+ '.ct-panel.open { transform: translate(0, -50%); visibility: visible; }'
@@ -183,6 +206,35 @@
 		+ '.ct-panel .ct-copy i { min-width: 0; }'
 		+ '.ct-panel .ct-copy .ct-done { left: auto; right: 0; }'
 		+ '.ct-panel .ct-done { position: absolute; left: 0; bottom: 100%; padding: 2px 8px; border-radius: 6px; background: #3C303E; color: #F5EEE2; font-size: 12px; white-space: nowrap; }'
+		// the Students menu's Book Lessons: the calendar icon in the same gradient as the
+		// words, one gradient across both (the icon is a mask filled with the part of the
+		// gradient under it; lbGradIcon lines that part up)
+		+ '#next-lesson-box .ls-nav-name { font-family: freeman, sans-serif; font-size: 1.08em; letter-spacing: 0.01em; text-decoration: none; }'
+		+ '#next-lesson-box a.ls-nav-name:hover { text-decoration: underline; text-decoration-color: rgb(175, 0, 105); }'
+		+ '.lb-grad { display: inline-block; }'
+		+ '.lb-grad .lb-ico { display: inline-block; width: 1.25em; height: 1em; vertical-align: -0.125em; background-image: linear-gradient(330deg, var(--color2), rgb(175, 0, 105)); background-repeat: no-repeat;'
+		+ ' -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 448 512%27%3E%3Cpath d=%27M128 0c17.7 0 32 14.3 32 32V64H288V32c0-17.7 14.3-32 32-32s32 14.3 32 32V64h48c26.5 0 48 21.5 48 48v48H0V112C0 85.5 21.5 64 48 64H96V32c0-17.7 14.3-32 32-32zM0 192H448V464c0 26.5-21.5 48-48 48H48c-26.5 0-48-21.5-48-48V192zM329 305c9.4-9.4 9.4-24.6 0-33.9s-24.6-9.4-33.9 0l-95 95-47-47c-9.4-9.4-24.6-9.4-33.9 0s-9.4 24.6 0 33.9l64 64c9.4 9.4 24.6 9.4 33.9 0L329 305z%27/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 448 512%27%3E%3Cpath d=%27M128 0c17.7 0 32 14.3 32 32V64H288V32c0-17.7 14.3-32 32-32s32 14.3 32 32V64h48c26.5 0 48 21.5 48 48v48H0V112C0 85.5 21.5 64 48 64H96V32c0-17.7 14.3-32 32-32zM0 192H448V464c0 26.5-21.5 48-48 48H48c-26.5 0-48-21.5-48-48V192zM329 305c9.4-9.4 9.4-24.6 0-33.9s-24.6-9.4-33.9 0l-95 95-47-47c-9.4-9.4-24.6-9.4-33.9 0s-9.4 24.6 0 33.9l64 64c9.4 9.4 24.6 9.4 33.9 0L329 305z%27/%3E%3C/svg%3E") center / contain no-repeat; }'
+		// loading, on any page that has this file: three pulsing dots after the words
+		// (.lb-dots), and a shimmering placeholder where the shape is known (.lb-skel)
+		+ '.lb-dots { display: inline-flex; gap: 3px; margin-left: 5px; vertical-align: middle; }'
+		+ '.lb-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--button-bg, #d46a53); animation: lb-dot 1.1s ease-in-out infinite; }'
+		+ '.lb-dots i:nth-child(2) { animation-delay: 0.15s; } .lb-dots i:nth-child(3) { animation-delay: 0.3s; }'
+		+ '@keyframes lb-dot { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }'
+		+ '.lb-skel { display: block; border-radius: 6px; background: linear-gradient(90deg, var(--tint-2, #0000000f) 0%, var(--tint-1, #00000008) 40%, var(--tint-2, #0000000f) 80%) 0 0 / 300% 100%; animation: lb-shimmer 1.4s linear infinite; }'
+		+ '@keyframes lb-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }'
+		+ '@media (prefers-reduced-motion: reduce) { .lb-dots i { animation: lb-fade 2s ease-in-out infinite; transform: none; } .lb-skel { animation: lb-fade 2s ease-in-out infinite; background: var(--tint-2, #0000000f); } }'
+		+ '@keyframes lb-fade { 50% { opacity: 0.5; } }'
+		// the Unlink check: a small popup over a dimmed page, like the site's others
+		+ '.lb-confirm { position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center; padding: 16px; background: #0000008c; }'
+		+ '.lb-confirm-card { box-sizing: border-box; width: 100%; max-width: 380px; padding: 20px 22px; border-radius: 12px; background: var(--color3); color: var(--color1); box-shadow: 0 10px 40px #00000059; }'
+		+ '.lb-confirm-card h3 { margin: 0 0 0.5em; font-family: Freeman, sans-serif; font-weight: normal; }'
+		+ '.lb-confirm-card p { margin: 0 0 1em; line-height: 1.45; }'
+		+ '.lb-confirm-btns { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }'
+		+ '.lb-confirm-btns button { margin: 0; padding: 8px 18px; border-radius: 999px; font: inherit; font-weight: bold; cursor: pointer; }'
+		+ '.lb-confirm-no { background: none; color: var(--color1); border: 1px solid var(--color4); }'
+		+ '.lb-confirm-no:hover { background: var(--tint-2); }'
+		+ '.lb-confirm-yes { background: var(--button-bg); color: var(--button-text, #fff); border: 1px solid var(--button-bg); }'
+		+ '.lb-confirm-yes:hover { background: var(--button-bg-hover); border-color: var(--button-bg-hover); }'
 		+ '@media print { .ct-tab, .ct-panel { display: none; } }';
 	var styleEl = document.createElement('style');
 	styleEl.textContent = css;
@@ -243,7 +295,11 @@
 		try { navNotes(); } catch (e) {}
 		try { document.dispatchEvent(new CustomEvent('lessonbar:change', { detail: info() })); } catch (e) {}
 	}
-	window.lessonBar = { info: info };
+	// other scripts can also show their own (sample) data in the bar, as a preview:
+	// lessonBar.feed({ email, students, next: {start, end, student} | null, lessons, zoom });
+	// and sign out (the Book page's Unlink): lessonBar.signOut()
+	function feed(d) { fed = d; if (!preview) preview = 'page'; return refresh(); }
+	window.lessonBar = { info: info, feed: feed, signOut: function () { signOut(); }, confirmUnlink: function (go, from) { confirmUnlink(go, from); } };
 
 	// signed in, the navbar's intro call link ("Get Started", call.html) becomes
 	// My Class Notes; signed out, it goes back. The navbar loads after this
@@ -254,6 +310,7 @@
 	function navNotes() {
 		var on = info().signedIn;
 		document.documentElement.classList.toggle('lb-linked', on);
+		document.documentElement.classList.toggle('lb-book', BOOK_LIVE);
 		var a = document.querySelector('.navbar #call');
 		if (!a) {
 			if (!navWatch && window.MutationObserver) {
@@ -265,11 +322,49 @@
 		var page = location.pathname.split('/').pop().split('.')[0] || 'index';
 		if (!a.dataset.lbHref) { a.dataset.lbHref = a.getAttribute('href'); a.dataset.lbText = a.innerHTML; }
 		a.setAttribute('href', on ? '/mynotes.html' : a.dataset.lbHref);
-		a.innerHTML = on ? '<span class="color">My Class Notes</span>' : a.dataset.lbText;
+		a.innerHTML = on ? '<span class="color"><span class="lb-my">My </span>Class Notes</span>' : a.dataset.lbText;   // "Class Notes" on phones (.lb-my)
 		a.classList.toggle('active-link', page === (on ? 'mynotes' : 'call'));
 		// on mynotes.html the highlight moves from Students to this link
 		var t = page === 'mynotes' && document.querySelector('.navbar .nav-dropdown-trigger');
 		if (t) t.classList.toggle('active-link', !on);
+		// Login -> Book Lessons, the same way
+		var b = BOOK_LIVE && document.querySelector('.navbar #login');
+		if (b) {
+			if (!b.dataset.lbHref) { b.dataset.lbHref = b.getAttribute('href'); b.dataset.lbText = b.innerHTML; }
+			b.setAttribute('href', on ? '/lessons.html' : b.dataset.lbHref);
+			b.innerHTML = on ? '<span class="color">Book Lessons</span>' : b.dataset.lbText;   // multicolour, like My Class Notes
+			b.classList.toggle('active-link', page === (on ? 'lessons' : 'login'));
+		}
+		// and in the Students menu, Tutoring Availability -> Book Lessons (multicolour too)
+		var av = BOOK_LIVE && document.querySelector('.navbar #availability');
+		if (av) {
+			if (!av.dataset.lbHref) { av.dataset.lbHref = av.getAttribute('href'); av.dataset.lbText = av.innerHTML; }
+			av.setAttribute('href', on ? '/lessons.html' : av.dataset.lbHref);
+			av.innerHTML = on ? '<span class="lb-grad color"><span class="lb-ico" aria-hidden="true"></span> Book Lessons</span>' : av.dataset.lbText;
+			if (on) lbGradIcon(av);
+			av.classList.toggle('active-link', page === (on ? 'lessons' : 'availability'));
+		}
+	}
+	// the icon's share of the gradient: the whole link's gradient box, shifted to where the
+	// icon sits in it (again whenever the menu opens, as the fonts may have changed it)
+	function lbGradIcon(a) {
+		var paint = function () {
+			var g = a.querySelector('.lb-grad'), ic = g && g.querySelector('.lb-ico');
+			if (!ic) return;
+			var gr = g.getBoundingClientRect(), ir = ic.getBoundingClientRect();
+			if (!gr.width) return;
+			ic.style.backgroundSize = gr.width + 'px ' + gr.height + 'px';
+			ic.style.backgroundPosition = (gr.left - ir.left) + 'px ' + (gr.top - ir.top) + 'px';
+		};
+		paint();
+		if (!a.dataset.lbGrad) {
+			a.dataset.lbGrad = '1';
+			var dd = a.closest('.nav-dropdown') || a.parentNode;
+			dd.addEventListener('mouseenter', paint);
+			dd.addEventListener('focusin', paint);
+			if (document.fonts) document.fonts.ready.then(paint);
+			window.addEventListener('resize', paint);
+		}
 	}
 	if (preview || token()) navNotes();
 
@@ -292,7 +387,7 @@
 
 	function refresh(fresh) {
 		if (preview) {
-			state.data = sample(preview); state.failed = preview === 'stale';
+			state.data = fed || sample(preview); state.failed = preview === 'stale';
 			// signed in for real in this browser: the preview shows the real contact details
 			var real = cached();
 			if (real && real.data.contact && state.data.contact) state.data.contact = real.data.contact;
@@ -321,7 +416,8 @@
 	// ---------- the bar ----------
 	var bar;
 	var fmtDate = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-	var fmtTime = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
+	// 24-hour when the lessons page's Settings say so (window.TK_SETTINGS, set there before this loads)
+	var fmtTime = new Intl.DateTimeFormat('en-US', (window.TK_SETTINGS || {}).time === '24' ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } : { hour: 'numeric', minute: '2-digit' });
 	function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 	function shortTime(d) { return fmtTime.format(d).replace(/\s?([AP])M$/, function (m, a) { return a.toLowerCase(); }); }
 	// AM/PM (or a/p) as small as the countdown's h, m and s
@@ -370,13 +466,15 @@
 			if (d.loading) {
 				if (bar.dataset.key !== 'loading') {
 					bar.dataset.key = 'loading';
-					bar.innerHTML = '<span class="lb-row lb-plain"><span>Fetching your next lesson…</span></span>';
+					bar.innerHTML = '<span class="lb-row lb-plain"><span>Fetching your next lesson<span class="lb-dots" aria-hidden="true"><i></i><i></i><i></i></span></span></span>';
 					bar.dataset.fit = '';
 				}
 			} else if (bar.dataset.key !== 'none') {
 				bar.dataset.key = 'none';
 				bar.innerHTML = '<span class="lb-row"><span><span class="lb-f8">You have no</span><span class="lb-a8">No</span> upcoming lessons<span class="lb-f5"> in the next 90 days</span></span></span>'
-					+ '<a class="lb-btn lb-browse" href="/availability.html"><i class="fa-solid fa-calendar-days"></i><span class="lb-tfull">Browse Availability</span><span class="lb-a6">Availability</span></a>';
+					// (none on the Book page itself; with booking live, a way to book instead of browse)
+					+ (BOOK_PAGE ? '' : BOOK_LIVE ? '<a class="lb-btn lb-browse" href="/lessons.html"><i class="fa-solid fa-calendar-check"></i><span class="lb-tfull">Book Lessons</span><span class="lb-a6">Book</span></a>'
+						: '<a class="lb-btn lb-browse" href="/availability.html"><i class="fa-solid fa-calendar-days"></i><span class="lb-tfull">Browse Availability</span><span class="lb-a6">Availability</span></a>');
 				bar.dataset.fit = '';
 			}
 			if (!bar.dataset.fit || bar.scrollWidth > bar.clientWidth) fit();
@@ -427,7 +525,9 @@
 
 	// the number, unscrambled only when it's drawn or used
 	function phoneDigits(c) { try { return atob(c.p).replace(/\D/g, '').split('').reverse().join(''); } catch (e) { return ''; } }
-	function phoneText(d) { return d.length === 10 ? '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6) : d; }
+	// with the US country code: "+1 (xxx) xxx-xxxx" shown, "+1 xxx-xxx-xxxx" copied (pastes into any phone)
+	function phoneText(d) { return d.length === 10 ? '+1 (' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6) : d; }
+	function phoneCopy(d) { return d.length === 10 ? '+1 ' + d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6) : d; }
 
 	function renderContact() {
 		var c = state.data && state.data.contact;
@@ -445,7 +545,7 @@
 				var pick = e.target.closest('.ct-pick');
 				if (pick) usePhone(pick);
 				var cp = e.target.closest('.ct-copy'), c = state.data && state.data.contact;
-				if (cp && c) copyText(cp, cp.dataset.copy === 'phone' ? phoneText(phoneDigits(c)) : c.email);
+				if (cp && c) copyText(cp, cp.dataset.copy === 'phone' ? phoneCopy(phoneDigits(c)) : c.email);
 			});
 			document.addEventListener('keydown', function (e) { if (e.key === 'Escape') openContact(false); });
 			document.addEventListener('pointerdown', function (e) { if (ct.panel.classList.contains('open') && !ct.panel.contains(e.target) && !ct.tab.contains(e.target)) openContact(false); });
@@ -501,6 +601,9 @@
 
 	function openContact(on) {
 		if (!ct.panel) return;
+		// one side panel at a time: the page's own (lessons.html's Feedback) closes when this opens
+		if (on) document.dispatchEvent(new CustomEvent('lb-panel', { detail: 'contact' }));
+		document.body.classList.toggle('lb-ct-open', !!on);
 		ct.panel.classList.toggle('open', on);
 		ct.tab.setAttribute('aria-expanded', on);
 		ct.tab.classList.toggle('is-open', on);
@@ -520,6 +623,7 @@
 	// the right edge of the screen: a picture, a video, a table, or a block with
 	// its own background or border. Measured where the tab would be, unmoved.
 	var awayQueued = false;
+	document.addEventListener('lb-panel', function (e) { if (e.detail !== 'contact' && ct.panel && ct.panel.classList.contains('open')) openContact(false); });
 	function queueAway() { if (!awayQueued && ct.tab) { awayQueued = true; requestAnimationFrame(checkAway); } }
 	var MEDIA = /^(IMG|VIDEO|IFRAME|CANVAS|SVG|PICTURE|EMBED|OBJECT|TABLE)$/i;
 	function solid(el) {
@@ -537,7 +641,7 @@
 		if (!tab || tab.hidden) return;
 		// where the tab rests, whatever it's sliding to (layout sizes ignore the transform)
 		// (an empty fixed marker at the tab's anchor: the right edge, halfway down)
-		if (!ct.mark) { ct.mark = document.createElement('span'); ct.mark.style.cssText = 'position: fixed; right: 0; top: 50%; width: 0; height: 0; pointer-events: none; visibility: hidden;'; document.body.appendChild(ct.mark); }
+		if (!ct.mark) { ct.mark = document.createElement('span'); ct.mark.style.cssText = 'position: fixed; right: 0; top: var(--lb-ct-top, 50%); width: 0; height: 0; pointer-events: none; visibility: hidden;'; document.body.appendChild(ct.mark); }
 		var m = ct.mark.getBoundingClientRect(), w = tab.offsetWidth, h = tab.offsetHeight;
 		var t = { left: m.right - w, width: w, height: h, top: m.top - h / 2, bottom: m.top + h / 2 };
 		var l = t.left, hit = false;
@@ -550,7 +654,7 @@
 				for (var i = 0; i < els.length && !hit; i++) {
 					var el = els[i];
 					if (skip.indexOf(el) >= 0 || tab.contains(el) || ct.panel.contains(el) || bar && bar.contains(el)) continue;
-					if (el.closest('.navbar') || getComputedStyle(el).position === 'fixed') continue;
+					if (el.closest('.navbar, footer, trevorkafka-footer') || getComputedStyle(el).position === 'fixed') continue;   // (the footer: the tab stays over it)
 					// only things that run to the right edge of the screen (videos, calendars), not ones the tab merely sits over
 					if (el.getBoundingClientRect().right < m.right - 2) continue;
 					hit = solid(el);
@@ -606,7 +710,9 @@
 		var zone = box.querySelector('.lb-zone'), lesson = state.data && state.data.next;
 		box.querySelector('.lb-when').textContent = updated();
 		zone.textContent = lesson ? zoneName(new Date(lesson.start)) + ' · ' : '';
-		box.querySelector('i').classList.toggle('fa-spin', state.busy);
+		// the icon, looked up each time: Font Awesome's script swaps the <i> for an <svg>
+		var icon = box.querySelector('.lb-refresh i, .lb-refresh svg');
+		if (icon) icon.classList.toggle('fa-spin', state.busy);
 		var end = 0;
 		Array.prototype.forEach.call(bar.children, function (c) { if (c !== box) end = Math.max(end, c.getBoundingClientRect().right); });
 		var room = function () { return box.getBoundingClientRect().left >= end + 12; };
@@ -651,32 +757,61 @@
 		var el = document.getElementById('next-lesson-box');
 		if (!el) return;
 		var mode = box.mode || (state.data || token() ? 'signedin' : 'form');
-		// signed out, the box stays shut until someone opens it; an error needs to be seen
-		var open = mode !== 'form' || box.open || !!box.msg;
-		var title = '<i class="fa-solid fa-clock"></i> Next lesson preview<span class="ls-beta">beta</span>';
-		var html = '<h3>' + title + '</h3>';
+		// signed out, the box stays shut until someone opens it; an error needs to be seen.
+		// With BOOK_LIVE it's always open: the intro and the email field together (the
+		// "Let's do it!" step, .ls-shut and data-ls="toggle" are then unused, and can go
+		// once BOOK_LIVE is on for good)
+		var open = BOOK_LIVE || mode !== 'form' || box.open || !!box.msg;
+		// with booking on this site (BOOK_LIVE), the box is the way in to it; the
+		// next-lesson preview becomes one of the bonus features
+		var title = BOOK_LIVE ? '<i class="fa-solid fa-calendar-check"></i> Book lessons here<span class="ls-beta">beta</span>'
+			: '<i class="fa-solid fa-clock"></i> Next lesson preview<span class="ls-beta">beta</span>';
+		// with booking, Trevor's headshot beside the heading
+		var html = BOOK_LIVE ? '<h3 class="ls-head"><img class="photo round ls-photo" src="/media/TK%20headshot%202026.png" alt="Trevor Kafka" width="130" height="130" onerror="this.hidden = true"><span>' + title + '</span></h3>'
+			: '<h3>' + title + '</h3>';
 		if (mode === 'redeeming') html += '<p>Linking your account…</p>';
 		else if (mode === 'sent') {
 			html += '<p>Check your email. If <strong>' + esc(box.email) + '</strong> is on file for a student or parent, a magic link is on its way. It works once, within 30 minutes.</p>'
 				+ '<p><button type="button" class="ls-link" data-ls="again">Use a different email</button></p>';
 		} else if (mode === 'signedin') {
 			var who = state.data && state.data.email;
-			html += '<div class="ls-acct">' + (who ? '<span class="ls-who"><strong>' + esc(who) + '</strong><span class="ls-on"><i class="fa-solid fa-check"></i>linked</span></span>' : '<span>Linked.</span>')
+			html += '<div class="ls-acct">' + (who ? '<span class="ls-who"><strong>' + esc(who) + '</strong><span class="ls-on" title="Linked to TutorBird"><img class="ls-tb" src="/media/referral/tutorbird.png" alt="" width="12" height="12">linked</span></span>' : '<span>Linked.</span>')
 				+ '<button type="button" class="ls-link" data-ls="signout">Unlink</button></div>'
-				+ '<p>You can now see your upcoming lessons at the top of the screen.</p>'
+				+ (BOOK_LIVE ? '<p>You’re signed in. Book, reschedule or cancel lessons on the Book page, and choose how long each lesson is.</p>'
+					+ '<p><a class="ls-book" href="/lessons.html"><i class="fa-solid fa-calendar-check"></i> Book lessons</a></p>'
+					: '<p>You can now see your upcoming lessons at the top of the screen.</p>')
 				+ '<p><button type="button" class="ls-link ls-go" data-ls="bonus" aria-expanded="' + !!box.bonus + '" aria-controls="ls-bonus">Bonus features <i class="fa-solid fa-chevron-' + (box.bonus ? 'up' : 'down') + '"></i></button></p>'
 				+ '<ul id="ls-bonus"' + (box.bonus ? (box.anim ? ' class="ls-opening"' : '') : ' hidden') + '>'
+				+ (BOOK_LIVE ? '<li>Next lesson preview at the top of every page.</li>'
+					+ '<li>A waitlist on the <a href="/lessons.html">Book Lessons</a> page: tell me the times you’d like, and I’ll let you know if one opens up.</li>' : '')
 				+ '<li>A Zoom link will appear in the bar at the top of the screen 30 minutes before your lesson starts.</li>'
 				+ '<li>Your upcoming scheduled lessons show on the <a href="/availability.html">availability calendar</a>.</li>'
 				+ '<li>A Contact Me tab will appear on the side of the page.</li>'
-				+ '<li>Links to your files at <a href="/mynotes.html">My Class Notes</a> will be available automatically (no need to enter your name), and My Class Notes replaces the Get Started button at the top of the page.</li>'
+				+ '<li>Links to your files at <a href="/mynotes.html" class="ls-nav-name"><span class="color">My Class Notes</span></a> will be available automatically (no need to enter your name), and <span class="ls-nav-name color">My Class Notes</span> replaces the Get Started button at the top of the page.</li>'
+				+ (BOOK_LIVE ? '<li>A <span class="ls-nav-name color">Book Lessons</span> link replaces the Login link at the top of the page (and Tutoring Availability in the Students menu).</li>' : '')
 				+ '<li>A special surprise on your birthday (for those with a birthday on file).</li>'
 				+ '</ul>';
 		} else {
-			html += '<p>Show your next lesson in the next 90 days at the top of the main pages on trevorkafka.com, even without being logged into the student portal.</p>'
+			html += (BOOK_LIVE ? '<p>An easier way to book lessons. Sign in with the same email you use for TutorBird, then book, reschedule or cancel lessons right here on trevorkafka.com by picking a time on the calendar. Everything still goes through TutorBird, so nothing else changes.</p>'
+					// what else signing in gives, folded away like the Bonus features once signed in
+					+ '<p><button type="button" class="ls-link ls-go" data-ls="bonus" aria-expanded="' + !!box.bonus + '" aria-controls="ls-bonus">What else signing in gives you <i class="fa-solid fa-chevron-' + (box.bonus ? 'up' : 'down') + '"></i></button></p>'
+					+ '<ul id="ls-bonus" class="ls-extras' + (box.bonus && box.anim ? ' ls-opening' : '') + '"' + (box.bonus ? '' : ' hidden') + '>'
+					+ '<li>Your choice of lesson length each time you book.</li>'
+					+ '<li>A weekly calendar view of my open times, so you can see the whole week at a glance.</li>'
+					+ '<li>Easy booking of recurring lessons: the same time every week, in one go.</li>'
+					+ '<li>A waitlist: tell me the times you’d like, and I’ll let you know if one opens up.</li>'
+					+ '<li>Your next lesson shown at the top of every page, with its Zoom link 30 minutes before it starts.</li>'
+					+ '<li>Your files on the <a href="/mynotes.html">My Class Notes</a> page linked automatically, with no need to enter your name.</li>'
+					+ '<li>Your upcoming lessons shown on the <a href="/availability.html">availability calendar</a>.</li>'
+					+ '<li>Quick links at the top of the page: My Class Notes in place of Get Started, and Book Lessons in place of Login.</li>'
+					+ '<li>A Contact Me tab on the side of the page.</li>'
+					+ '<li>A special surprise on your birthday (for those with a birthday on file).</li>'
+					+ '</ul>'
+				: '<p>Show your next lesson in the next 90 days at the top of the main pages on trevorkafka.com, even without being logged into the student portal.</p>')
 				+ (open ? '' : '<p><button type="button" class="ls-link ls-go" data-ls="toggle" aria-expanded="false" aria-controls="ls-more">Let’s do it! <i class="fa-solid fa-chevron-down"></i></button></p>')
-				+ '<div id="ls-more"' + (open ? (box.anim ? ' class="ls-opening"' : '') : ' hidden') + '>' + (open ? '<p>To link this website to your student portal account, enter the email you use for the student portal and check your email for a magic link.</p><p class="ls-warn"><i class="fa-solid fa-triangle-exclamation"></i> This is separate from the Portal Login. You cannot schedule lessons here.</p>'
-				+ BAR_DIAGRAM
+				+ '<div id="ls-more"' + (open ? (box.anim ? ' class="ls-opening"' : '') : ' hidden') + '>' + (open ? (BOOK_LIVE ? '<p>Enter the email you use for TutorBird, then open the magic link it sends you to sign in.</p>'
+					: '<p>To link this website to your student portal account, enter the email you use for the student portal and check your email for a magic link.</p><p class="ls-warn"><i class="fa-solid fa-triangle-exclamation"></i> This is separate from the Portal Login. You cannot schedule lessons here.</p>'
+				+ BAR_DIAGRAM)
 				+ (box.msg ? '<p class="ls-err">' + esc(box.msg) + '</p>' : '')
 				+ '<form><input type="email" name="email" required autocomplete="email" placeholder="Email address" aria-label="Email address" value="' + esc(box.email) + '"><button type="submit">Send magic link</button></form>' : '') + '</div>';
 		}
@@ -720,14 +855,38 @@
 			renderBox();
 			document.querySelector('#next-lesson-box input').focus();
 		}
-		if (b.dataset.ls === 'signout') {
-			var t = token();
-			if (t) call('signout', { token: t }).catch(function () {});
-			box.mode = 'form'; box.email = ''; box.msg = '';
-			if (preview) { preview = null; state.data = null; render(); renderBox(); navNotes(); return; }
-			signedOut();
-		}
+		if (b.dataset.ls === 'signout') confirmUnlink(signOut, b);
 	});
+	// Unlink asks first (here and on the Book page, through lessonBar.confirmUnlink):
+	// what stops working until the email is linked again. Cancel is the default.
+	function confirmUnlink(go, from) {
+		var old = document.getElementById('lb-unlink'); if (old) old.remove();
+		var wrap = document.createElement('div');
+		wrap.id = 'lb-unlink'; wrap.className = 'lb-confirm';
+		wrap.innerHTML = '<div class="lb-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="lb-unlink-t" aria-describedby="lb-unlink-d">'
+			+ '<h3 id="lb-unlink-t">Unlink this browser?</h3>'
+			+ '<p id="lb-unlink-d">' + (BOOK_LIVE
+				? 'You won’t see your upcoming lessons here or be able to book lessons directly on trevorkafka.com until you link your email again.'
+				: 'You won’t see your next lesson at the top of the page or get the bonus features until you link your email again.')
+			+ ' Your TutorBird account isn’t affected.</p>'
+			+ '<div class="lb-confirm-btns"><button type="button" class="lb-confirm-no">Cancel</button><button type="button" class="lb-confirm-yes">Unlink</button></div></div>';
+		document.body.appendChild(wrap);
+		var close = function () { wrap.remove(); document.removeEventListener('keydown', key, true); if (from && from.focus) from.focus({ preventScroll: true }); };
+		var key = function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+		document.addEventListener('keydown', key, true);
+		wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
+		wrap.querySelector('.lb-confirm-no').addEventListener('click', close);
+		wrap.querySelector('.lb-confirm-yes').addEventListener('click', function () { close(); go(); });
+		wrap.querySelector('.lb-confirm-no').focus();
+	}
+	// Unlink, here or on the Book page
+	function signOut() {
+		var t = token();
+		if (t) call('signout', { token: t }).catch(function () {});
+		box.mode = 'form'; box.email = ''; box.msg = '';
+		if (preview) { preview = null; fed = null; state.data = null; render(); renderBox(); navNotes(); return; }
+		signedOut();
+	}
 
 	// the announcement links to the box: the portal login loads after the first
 	// jump and pushes it down, so hold it in view until the visitor takes over
@@ -757,6 +916,7 @@
 		return d.lessons.map(function (l) { return { start: new Date(l.start), end: new Date(l.end), student: l.student }; });
 	}
 	function hookCalendar() {
+		if (BOOK_PAGE) return false;
 		if (calHooked || typeof window.render !== 'function' || typeof window.renderWeek !== 'function' || !document.querySelector('.legend-keys')) return false;
 		calHooked = true;
 		var original = window.render;
