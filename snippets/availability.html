@@ -2355,15 +2355,16 @@ function updateWeekNav(days) {
   let drag = null, glide = null, wheelDrag = null, wheelTimer = 0, justDragged = false;
   const tracks = () => Array.from(root.querySelectorAll('.calendar-days > .calendar-days-track:not(.calendar-days-old)'));
   const clips = () => Array.from(root.querySelectorAll('.calendar-days'));
-  const colWidth = () => { const clip = root.querySelector('.calendar-days'); return clip ? clip.clientWidth / 7 : 1; };
+  // the exact width (clientWidth rounds), so the days drawn in either side line up with the week's own
+  const colWidth = () => { const clip = root.querySelector('.calendar-days'); return clip ? clip.getBoundingClientRect().width / 7 : 1; };
   let shownDay = null;
   function show(dx, sides) {
     // the week label follows the days under the pointer
     const day = dayOffset + Math.round(-dx / colWidth());
     if (day !== shownDay) { shownDay = day; updateWeekNav(buildWeek(new Date(), day)); }
     shadeMiniCal(day);
+    // the days either side ride inside the week's own track, so this moves them too
     tracks().forEach(t => { t.style.transform = 'translateX(' + dx + 'px)'; });
-    sides.forEach(sd => { sd.el.style.transform = 'translateX(' + (sd.x + dx) + 'px)'; });
   }
   // the same three steps for a mouse (pointer events) and a finger (touch
   // events, which every mobile browser delivers reliably)
@@ -2444,7 +2445,10 @@ function updateWeekNav(days) {
   }
   // The days either side of the week, drawn in for the drag so they slide into
   // view with their availability (and, on the lessons page, the student's own
-  // lessons, via the 'weekdragdays' event).
+  // lessons, via the 'weekdragdays' event). They sit inside the week's own
+  // track, placed beside it, so all the days move as one piece: moved
+  // separately, a phone draws each piece snapped to its own pixels and a thin
+  // gap opens where they meet.
   function addSides() {
     const before = Math.min(SIDE_DAYS, dayOffset);
     const after = Math.min(SIDE_DAYS, maxDayOffset() - dayOffset);
@@ -2465,7 +2469,7 @@ function updateWeekNav(days) {
         el.innerHTML = html[i] || '';
         const x = k0 * colW;
         el.style.transform = 'translateX(' + x + 'px)';
-        clip.appendChild(el);
+        (clip.querySelector(':scope > .calendar-days-track:not(.calendar-days-old)') || clip).appendChild(el);
         sides.push({ el, x });
         if (el.querySelector('.calendar-week-day')) document.dispatchEvent(new CustomEvent('weekdragdays', { detail: { root, track: el, days } }));
       });
@@ -2507,7 +2511,6 @@ function updateWeekNav(days) {
     const opts = { duration: ms, easing: EASE, fill: 'forwards' };
     const anims = [];
     tracks().forEach(t => { t.style.transform = 'translateX(' + to + 'px)'; anims.push(t.animate([{ transform: 'translateX(' + d.dx + 'px)' }, { transform: 'translateX(' + to + 'px)' }], opts)); });
-    d.sides.forEach(sd => { sd.el.style.transform = 'translateX(' + (sd.x + to) + 'px)'; anims.push(sd.el.animate([{ transform: 'translateX(' + (sd.x + d.dx) + 'px)' }, { transform: 'translateX(' + (sd.x + to) + 'px)' }], opts)); });
     // already one frame in, so the release doesn't hold still for a frame
     if (ms > 50) anims.forEach(a => { a.currentTime = 1000 / 60; });
     const g = glide = { anims, sides: d.sides, room: d.room, to, n, step: stepTo != null };
@@ -2566,7 +2569,6 @@ function updateWeekNav(days) {
       const opts = { duration: 1100 };
       const anims = [];
       tracks().forEach(t => anims.push(t.animate(frames(0), opts)));
-      sides.forEach(sd => anims.push(sd.el.animate(frames(sd.x), opts)));
       // the side days were only just drawn: start once they are on screen, all together
       anims.forEach(a => a.pause());
       requestAnimationFrame(() => requestAnimationFrame(() => anims.forEach(a => { if (a.playState === 'paused') a.play(); })));
