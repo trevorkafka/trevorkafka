@@ -127,6 +127,18 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	.portal-next .lb-dots i { width: 0.3em; height: 0.3em; }
 	.portal-next strong { color: var(--defaultlink); }
 	.portal-next:empty { display: none; }
+	/* while lessons load: the card over the view (loadingCover) */
+	.portal-loading { position: absolute; z-index: 40; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 10px;
+		border-radius: 10px; background: color-mix(in srgb, var(--color3) 55%, transparent); opacity: 0; transition: opacity 0.25s ease; }
+	.portal-loading.is-on { opacity: 1; }
+	.portal-loading[hidden] { display: none; }
+	.portal-loading-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 22px 30px; border-radius: 16px;
+		background: var(--color3); color: var(--color1); border: 1px solid var(--surface-border); box-shadow: 0 8px 28px var(--shadow); font-weight: bold; font-size: 1.15em; white-space: nowrap; }
+	.portal-loading-ring { width: 46px; height: 46px; box-sizing: border-box; border-radius: 50%; border: 5px solid var(--tint-3); border-top-color: var(--button-bg); animation: portal-spin 0.85s linear infinite; }
+	@keyframes portal-spin { to { transform: rotate(360deg); } }
+	@media (prefers-reduced-motion: reduce) { .portal-loading-ring { animation-duration: 2.4s; } }
+	/* an empty view keeps room for the card until the lessons are in */
+	.is-loading-room { min-height: 240px; }
 	.portal-section { margin: 2.5em 0 0; }
 	/* the first section sits just under the sign-in bar */
 	#portal-table-section { margin-top: 0; }
@@ -145,7 +157,9 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	.portal-head-btns .portal-view-toggle { box-sizing: border-box; height: var(--phb-h); }
 	.portal-section-head h2 > :first-child { flex: none; }
 	/* "My Lessons" and the Help button on one line; the other buttons at the right, or under it */
-	.portal-title-line { flex: 1 1 auto; display: flex; align-items: center; gap: 12px; min-width: 0; }
+	.portal-title-line { flex: 1 1 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-width: 0; }
+	/* the linked email's chip (acctRow) follows the Help button; short of room it wraps under the title */
+	.portal-title-line .ls-who { flex: 0 1 auto; min-width: 0; }
 	.portal-title-line h2 { flex: 0 1 auto; }
 	.portal-title-line .portal-help-btn { flex: none; }
 	.portal-settings-btn { margin: 0; padding: 6px 9px; font: inherit; font-size: 0.95em; cursor: pointer; color: var(--color1); background: none; border: 1px solid var(--color4); border-radius: 999px; line-height: 1; }
@@ -172,11 +186,24 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	#portal-table-section:not([data-view="week"]) { padding-bottom: 40px; }
 	#portal-table[hidden], .portal-month[hidden] { display: none; }
 	.portal-tz { margin: 0.8em auto 0; padding: 0; }
+	#portal-month + .portal-tz { margin-top: 0.6em; }
 
 	/* ---- 1. table ---- */
 	.portal-table-wrap { width: fit-content; max-width: 100%; margin: 1em auto; }
+	/* tags just outside the table, right of the Length column: NEXT on the upcoming lesson, and
+	   EDIT (another colour) on the lesson the mouse is over (placeRowTags); none without room */
+	.portal-table-wrap { position: relative; }
+	.pt-tag { position: absolute; left: calc(100% + 12px); top: 0; transform: translateY(-50%); padding: 3px 9px; border-radius: 999px;
+		font-size: 0.72em; font-weight: bold; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.35; white-space: nowrap; pointer-events: none; }
+	.pt-tag::before { content: ''; position: absolute; right: calc(100% - 1px); top: 50%; transform: translateY(-50%); border: 5px solid transparent; }
+	.pt-tag[hidden], .portal-table-wrap.pt-no-room .pt-tag { display: none; }
+	.pt-next { background: var(--button-bg); color: var(--button-text); }
+	.pt-next::before { border-right-color: var(--button-bg); }
+	.pt-edit { background: #1f7a70; color: #fff; }
+	.pt-edit::before { border-right-color: #1f7a70; }
 	.portal-table-frame { width: fit-content; max-width: 100%; margin: 0 auto; border-radius: 10px; overflow: auto; border: solid 1px var(--surface-border); }
 	.portal-table { border-collapse: collapse; }
+	.portal-table td.portal-empty-cell { text-align: center; opacity: 0.75; padding-left: 20px; padding-right: 20px; }
 	.portal-table th { padding: 12px 20px; text-align: left; background-color: var(--color1); color: var(--color3); white-space: nowrap; }
 	.portal-table td { padding: 10px 20px; color: var(--color1); white-space: nowrap; }
 	.portal-table tbody tr.is-alt { background-color: var(--color4light); }
@@ -557,12 +584,15 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 		position: fixed; right: 0; top: var(--lb-fb-top, calc(50% + 74px)); z-index: 50; transform: translateY(-50%) rotate(180deg);   /* reads bottom to top, like the month labels */
 		writing-mode: vertical-rl; transform-origin: center;
 		font: inherit; font-weight: bold; letter-spacing: 0.05em; cursor: pointer; border: none; margin: 0;   /* the site's button margin would hold it off the edge */
-		padding: 14px 8px; border-radius: 0 8px 8px 0; background: var(--button-bg); color: var(--button-text);
+		padding: 14px 8px; border-radius: 0 8px 8px 0; background: var(--fb-tab-bg); color: var(--fb-tab-text);
 		box-shadow: 1px -1px 8px var(--shadow);   /* radius and shadow are given pre-rotation, so they land on the left */ transition: background var(--transitiontime), transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
 	}
 	/* slides off the right edge while it would cover a calendar (narrow screens, where the calendars run edge to edge) */
 	.fb-tab.is-away { transform: translate(calc(100% + 12px), -50%) rotate(180deg); pointer-events: none; }
-	.fb-tab:hover { background: var(--button-bg-hover); }
+	/* its own colour, apart from the Contact me tab's terracotta: the site's plum (the navbar's
+	   text, the footer), which dark mode turns to parchment with dark text */
+	.fb-tab { --fb-tab-bg: var(--color1); --fb-tab-text: var(--color3); }
+	.fb-tab:hover { background: color-mix(in srgb, var(--fb-tab-bg) 85%, var(--color3)); }
 	/* the text runs sideways in the vertical writing mode, but icon glyphs stay upright: turn the icon the same quarter turn */
 	.fb-tab i, .fb-tab svg { display: inline-block; transform: rotate(90deg); margin-bottom: 6px; }
 	.fb-panel {
@@ -661,6 +691,11 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	   clips 14px wide of itself (its rounded bottom kept), not at its edge */
 	#portal-week .calendar-body-wrap { overflow: visible; }
 	#portal-week .calendar-body { overflow: clip; overflow-clip-margin: 14px; border-radius: 0 0 11px 11px; }
+	/* a holiday chip lifts the whole day header (z-index 6, opaque) over the body, which hid the
+	   top-row stamps whenever a holiday was in the header's track (scrolling, dragging): here only
+	   the chip itself is lifted, so the stamps stay in front of the header */
+	#portal-week .calendar-head-date:has(.holiday-chip) { z-index: auto; }
+	#portal-week .calendar-head-date .holiday-chip { z-index: 7; }
 	/* the block's text moves over, clear of the stamp */
 	.portal-mine[data-kid] { padding-left: 14px; }
 	.portal-month.is-narrow [data-kid]::before { top: -6px; left: -6px; min-width: 14px; height: 14px; padding: 0 2px; font-size: 8px; box-shadow: 0 0 0 1.5px var(--color3); }
@@ -714,6 +749,8 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	/* the length in the week blocks and month chips: small, like the PM */
 	.portal-mine > .portal-mine-len { font-size: 0.72em; font-weight: normal; }
 	.portal-mine > .portal-mine-len .pm-unit { font-size: 1em; }
+	/* side by side with room to spare: the length as large as the time ("10:30 PM | 90 min") */
+	.portal-mine.is-biglen > .portal-mine-len { font-size: 1em; }
 	/* the time that changed in the Book and Move popups flashes */
 	/* a soft warm highlight behind it: in quickly, then fading out (the padding is
 	   cancelled by the margin, so nothing moves) */
@@ -837,6 +874,8 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	.bk-note { font-size: 0.9em; opacity: 0.85; }
 	/* remaining package minutes, one row per package (hidden without one) */
 	.portal-packages { margin: 10px auto 14px; padding: 10px 12px; border: 1px solid var(--cal-border, #d9c9a6); border-radius: 8px; max-width: 560px; font-size: 0.9em; }
+	/* only as wide as its title, expiry and key need (up to 560px) */
+	.portal-packages { width: fit-content; box-sizing: border-box; }
 	.portal-packages h4 { margin: 0 0 6px; font-size: 1em; }
 	.portal-packages table { border-collapse: collapse; width: 100%; }
 	.portal-packages th, .portal-packages td { text-align: left; padding: 3px 10px 3px 0; }
@@ -862,7 +901,9 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	.portal-packages .pk-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; }
 	.portal-packages .pk-left > i, .portal-packages .pk-left > svg { margin-right: 6px; opacity: 0.8; }
 	.portal-packages .pk-exp { opacity: 0.85; }
-	.portal-packages .pk-bar { margin-top: 6px; height: 6px; border-radius: 999px; background: var(--tint-2, rgba(128,128,128,0.25)); overflow: hidden; }
+	.portal-packages .pk-bar { margin-top: 6px; height: 6px; border-radius: 999px; background: var(--tint-4, rgba(128,128,128,0.3)); overflow: hidden; }
+	/* the key's grey for the minutes unused: the bar's own track */
+	.portal-packages .pk-dot.pk-unused { background: var(--tint-4, rgba(128,128,128,0.3)); }
 	.portal-packages .pk-bar { display: flex; }
 	.portal-packages .pk-bar > i { display: block; height: 100%; }
 	/* used: the page's accent; scheduled: teal (the colour of a lesson being moved) */
@@ -1004,14 +1045,14 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	.portal-linked-note .pl-link:hover { color: var(--hoverlink); }
 	/* email, "linked" and Unlink on one row, however long the email: it's cut off and fades before the chip */
 	.portal-acct-who { flex-wrap: nowrap; max-width: 100%; }
-	.portal-acct .portal-acct-who .ls-who { min-width: 0; flex: 0 1 auto; overflow-wrap: normal; }
-	.portal-acct-who .ls-who strong { min-width: 0; white-space: nowrap; overflow: hidden; }
-	.portal-acct-who .ls-who strong.is-clipped { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
-	.portal-acct .ls-who { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; font-size: 13px; box-sizing: border-box; padding: 3px 4px 3px 9px; border: 1px solid var(--tint-3); border-radius: 999px; background: var(--tint-1); overflow-wrap: anywhere; }
-	.portal-acct .ls-on { flex: none; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 999px; background: #3a9d5d; color: #fff; font-family: Arial, sans-serif; font-size: 11px; font-weight: bold; }
-	.portal-acct .ls-on i { min-width: 0; }
+	:is(.portal-acct, .portal-title-line) .portal-acct-who .ls-who { min-width: 0; flex: 0 1 auto; overflow-wrap: normal; }
+	#portal-table-section .ls-who strong { min-width: 0; white-space: nowrap; overflow: hidden; }
+	#portal-table-section .ls-who strong.is-clipped { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+	:is(.portal-acct, .portal-title-line) .ls-who { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; font-size: 13px; box-sizing: border-box; padding: 3px 4px 3px 9px; border: 1px solid var(--tint-3); border-radius: 999px; background: var(--tint-1); overflow-wrap: anywhere; }
+	:is(.portal-acct, .portal-title-line) .ls-on { flex: none; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 999px; background: #3a9d5d; color: #fff; font-family: Arial, sans-serif; font-size: 11px; font-weight: bold; }
+	:is(.portal-acct, .portal-title-line) .ls-on i { min-width: 0; }
 	/* the TutorBird bird in place of the tick, tucked into the chip's rounded left end */
-	.portal-acct .ls-on .ls-tb { display: block; width: 13px; height: 13px; margin: -1px 0 -1px -5px; }
+	:is(.portal-acct, .portal-title-line) .ls-on .ls-tb { display: block; width: 13px; height: 13px; margin: -1px 0 -1px -5px; }
 	.portal-acct .ls-link { flex: none; margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--link, inherit); text-decoration: underline; cursor: pointer; }
 	/* the site's subtle button, a size smaller, with TutorBird's logo */
 	.portal-tb { margin: 0; flex: none; }
@@ -1057,8 +1098,10 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	.wl::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--button-bg); }   /* a straight inner edge, per the site's rule */
 	.wl[hidden] { display: none; }
 	/* under the Week calendar: the same gap above and room below as under the list and the month */
-	body:has(#wl-week-home > .wl:not([hidden])) #portal-week { padding-bottom: 0 !important; }
-	#wl-week-home:has(> .wl:not([hidden])) { padding-bottom: 40px; }
+	/* (only while it's still out under the calendar: among the calendar's notes, those notes' own spacing applies) */
+	body:has(#wl-week-home:not(#portal-week *) > .wl:not([hidden])) #portal-week { padding-bottom: 0 !important; }
+	#wl-week-home:not(#portal-week *):has(> .wl:not([hidden])) { padding-bottom: 40px; }
+	#portal-week #wl-week-home { padding-top: 0; padding-bottom: 0; }
 	.wl-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
 	.wl-head h3 { margin: 0; font-size: 1.05em; }
 	.wl-head h3 .fa-solid, .wl-head h3 svg { margin-right: 8px; opacity: 0.8; }
@@ -1195,6 +1238,8 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	<div class="pm-pop" id="pm-pop" role="dialog" hidden></div>
 
 <div class="content">
+	<!-- the site's announcement box, as on the other pages -->
+	<trevorkafka-announcement style="display: block; padding-bottom: 34px"></trevorkafka-announcement>
 	<!-- Stand-in for the magic-link login: pick the student instead of signing in. -->
 	<div class="portal-signin">
 		<label for="portal-student"><i class="fa-solid fa-user"></i> Signed in as</label>
@@ -2622,7 +2667,7 @@ function openLessonDialog(l) {
 		+ bkWhenHTML(l.start, minutesOf(l), true)
 		+ (ok ? '<p class="bk-note">Cancel or reschedule before ' + esc(bkDeadline(l.start)) + '.</p>'
 			: !Booking.canBookFor(l.sid) ? '<p class="bk-note">Rescheduling and cancelling online aren\'t turned on for your account. To change this lesson, please email <a href="mailto:tutor@trevorkafka.com">tutor@trevorkafka.com</a>.</p>'
-			: '<p class="bk-note bk-warn">This lesson starts within 24 hours, so it can\'t be rescheduled or cancelled online. Please email <a href="mailto:tutor@trevorkafka.com">tutor@trevorkafka.com</a>.</p>')
+			: '<p class="bk-note bk-warn">This lesson starts within 24 hours, so it can\'t be rescheduled or cancelled.</p>')
 		+ '<p class="bk-error" role="alert" hidden></p>'
 		+ (ok ? '<div class="bk-actions"><button type="button" class="bk-primary" data-bk="move"><i class="fa-regular fa-clock" aria-hidden="true"></i> Reschedule</button><button type="button" class="bk-primary" data-bk="length"' + (otherLengths(l) && !otherLengths(l).length ? ' disabled title="No other lesson length fits at this time"' : '') + '><i class="fa-solid fa-arrows-up-down" aria-hidden="true"></i> Change length</button><button type="button" class="bk-danger" data-bk="cancel">Cancel lesson</button></div>' : ''));
 	const mv = d.querySelector('[data-bk="move"]');
@@ -3133,6 +3178,52 @@ function dayKey(d) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d
 // heading. Empty, the line takes no room (.portal-next:empty).
 function renderNext() {
 	document.getElementById('portal-next').textContent = '';
+	loadingCover(false);
+}
+// while lessons load: a card with a spinning ring and "Loading lessons", front and centre over
+// the view shown (the list, the month or the week calendar), the view dimmed under it. It goes
+// when the lessons are in (renderNext) or the status line says something else (an error).
+let loadingOn = false;
+function loadingCover(on) {
+	let c = document.getElementById('portal-loading');
+	if (!c) {
+		c = document.createElement('div');
+		c.id = 'portal-loading'; c.className = 'portal-loading'; c.hidden = true;
+		c.setAttribute('role', 'status');
+		c.innerHTML = '<div class="portal-loading-card"><span class="portal-loading-ring" aria-hidden="true"></span><span>Loading lessons<span class="lb-dots" aria-hidden="true"><i></i><i></i><i></i></span></span></div>';
+		document.body.appendChild(c);
+		const next = document.getElementById('portal-next');
+		if (next) new MutationObserver(() => { if (next.textContent.trim()) loadingCover(false); }).observe(next, { childList: true, characterData: true, subtree: true });
+	}
+	const was = loadingOn;
+	loadingOn = on;
+	const target = () => {
+		const v = document.getElementById('portal-table-section').dataset.view;
+		return v === 'week' ? (document.querySelector('#portal-week #root') || document.getElementById('portal-week'))
+			: document.getElementById(v === 'month' ? 'portal-month' : 'portal-table');
+	};
+	if (!on) {
+		document.querySelectorAll('.is-loading-room').forEach(e => e.classList.remove('is-loading-room'));
+		c.classList.remove('is-on');
+		setTimeout(() => { if (!loadingOn) c.hidden = true; }, 250);
+		return;
+	}
+	c.hidden = false;
+	requestAnimationFrame(() => c.classList.add('is-on'));
+	if (was) return;
+	// kept over its view while it shows (the view can move or change size as the page settles)
+	(function place() {
+		if (!loadingOn) return;
+		const t = target();
+		document.querySelectorAll('.is-loading-room').forEach(e => { if (e !== t) e.classList.remove('is-loading-room'); });
+		if (t) t.classList.add('is-loading-room');   // room for the card while the view is still empty
+		const r = t && t.offsetParent ? t.getBoundingClientRect() : null;
+		if (r && r.width) {
+			c.style.left = (r.left + scrollX) + 'px'; c.style.top = (r.top + scrollY) + 'px';
+			c.style.width = r.width + 'px'; c.style.height = r.height + 'px';
+		}
+		requestAnimationFrame(place);
+	})();
 }
 // The next-lesson bar is the site's own (lesson-bar.js). Signed in for real, it
 // reads the same sign-in as this page; the samples hand it their lessons.
@@ -3173,7 +3264,8 @@ function renderNone() {
 // placeholder rows the shape of its own (lesson-bar.js styles .lb-dots and .lb-skel)
 function loadingLessons() {
 	const next = document.getElementById('portal-next');
-	if (next) next.innerHTML = 'Loading lessons<span class="lb-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+	if (next) next.textContent = '';
+	loadingCover(true);
 	const box = document.getElementById('portal-table');
 	if (box && !Portal.signedIn) box.innerHTML = '<div class="portal-skel-rows" aria-hidden="true">' + [70, 55, 62].map(w => '<div class="portal-skel-row"><span class="lb-skel" style="width:' + w + '%"></span><span class="lb-skel"></span><span class="lb-skel"></span></div>').join('') + '</div>';
 }
@@ -3203,7 +3295,10 @@ function renderTable() {
 	const lastUp = upcoming.length ? upcoming[upcoming.length - 1].start : null;
 	const ahead = lastUp && Booking.enabled() && Booking.bookable() && lastUp.getTime() < Date.now() + 21 * 864e5
 		? '<p class="portal-ahead"><span>Your lessons are booked through ' + esc(fmtRowDate.format(lastUp)) + '. </span> <button type="button" data-ahead>Book further ahead</button> to keep your usual times.</p>' : '';
-	if (!Portal.lessons.length || !shown.size) { box.innerHTML = toggle + '<p class="portal-empty">No upcoming lessons.</p>'; }
+	if (!Portal.lessons.length || !shown.size) {
+		box.innerHTML = toggle + '<div class="portal-table-wrap"><div class="portal-table-frame tk-table-frame"><table class="portal-table"><thead><tr><th>Day</th><th>Date</th><th>Time</th><th>Length</th></tr></thead>'
+			+ '<tbody><tr><td class="portal-empty-cell" colspan="4">(no lessons scheduled)</td></tr></tbody></table></div></div>';
+	}
 	else {
 		// Every lesson gets a row; the ones not on show are collapsed, which keeps
 		// their width in the columns, so showing more never widens the table.
@@ -3234,12 +3329,45 @@ function renderTable() {
 			}).join('') + '</tbody></table></div></div>' + more + amKey;
 	}
 	markGoto(box);
+	placeRowTags(box);
 	const t = document.getElementById('portal-past-toggle');
 	if (t) t.addEventListener('click', () => { Portal.showAllPast = true; renderTable(); });
 	const a = document.getElementById('portal-all-toggle');
 	if (a) a.addEventListener('click', () => { Portal.showAll = !Portal.showAll; renderTable(); });
 	alignSuns(box);
 }
+// NEXT beside the upcoming lesson's row and EDIT beside the row under the mouse (or keyboard
+// focus), just outside the table at its right; placed again whenever the table changes size
+// (shown, fonts in, resized). Left out when the page has no room for them at the right.
+let rowTagsObs = null;
+function placeRowTags(box) {
+	const wrap = box.querySelector('.portal-table-wrap');
+	if (rowTagsObs) rowTagsObs.disconnect();
+	if (!wrap) return;
+	const next = wrap.querySelector('tr.is-next');
+	const mk = (cls, txt) => { const t = document.createElement('span'); t.className = 'pt-tag ' + cls; t.textContent = txt; t.setAttribute('aria-hidden', 'true'); wrap.appendChild(t); return t; };
+	const nt = next ? mk('pt-next', 'Next') : null, et = mk('pt-edit', 'Edit');
+	et.hidden = true;
+	let over = null;
+	const at = (t, tr) => { t.style.top = (tr.offsetTop + (tr.closest('.portal-table-frame') || wrap).offsetTop + tr.offsetHeight / 2) + 'px'; };
+	const place = () => {
+		if (!wrap.offsetWidth) return;
+		const tagW = Math.max(nt ? nt.offsetWidth : 0, et.offsetWidth || 60);
+		wrap.classList.toggle('pt-no-room', wrap.getBoundingClientRect().right + 12 + tagW > document.documentElement.clientWidth - 4);
+		if (nt) { at(nt, next); nt.hidden = over === next; }
+		et.hidden = !over;
+		if (over) at(et, over);
+	};
+	const show = tr => { over = tr && tr.classList.contains('bk-row') && !tr.classList.contains('is-hidden') ? tr : null; place(); };
+	wrap.addEventListener('mouseover', e => show(e.target.closest('tr')));
+	wrap.addEventListener('mouseleave', () => show(null));
+	wrap.addEventListener('focusin', e => show(e.target.closest('tr')));
+	wrap.addEventListener('focusout', () => show(null));
+	if (window.ResizeObserver) { rowTagsObs = new ResizeObserver(place); rowTagsObs.observe(wrap); }
+	window.placeRowTagsNow = place;
+	place();
+}
+addEventListener('resize', () => { if (window.placeRowTagsNow) placeRowTagsNow(); });   // (the room at the right can change without the table changing)
 // the Day and Date cells ("Tue" | "Dec 8"), as in the booking confirmation emails: the
 // row's date format split at its weekday (whatever order the chosen format puts them in)
 function rowDayDate(l, fmt) {
@@ -3851,12 +3979,14 @@ function drawMine(root, days, colsIn) {
 			// "60" with "min" under it where the block is tall enough, else just "60"
 			// "60 min" on one line, from 12px (the time column's size; 14px was crowded) down
 			const st = { stack: len }, one = { line: len };
-			// always the time over "60 min" (4th item: stacked), shrinking to fit; side by side only
-			// as a last resort, for a block too short for two lines
-			const tries = [[t0, one, 12, 1], [t0, one, 11, 1], [t0, one, 10, 1], [t0, one, 9, 1], [t0, one, 8, 1], [t0, st, 12], [t0, st, 9], [t0, st, 8.5], [t0, st, 8], [t0, len], [t0, len, 9], [t0, len, 8.5], [t0, len, 8], [t0, null], [t0, null, 9], [t0, null, 8]];
-			for (const [t, n, px, col] of tries) {
+			// side by side ("8:00 PM | 60 min") where the column is wide enough for it at full size;
+			// else the time over "60 min" (4th item: stacked), shrinking to fit; then side by side
+			// again as a last resort, for a block too short for two lines
+			const tries = [[t0, one, 12, 0, 1], [t0, one, 12], [t0, one, 12, 1], [t0, one, 11, 1], [t0, one, 10, 1], [t0, one, 9, 1], [t0, one, 8, 1], [t0, st, 12], [t0, st, 9], [t0, st, 8.5], [t0, st, 8], [t0, len], [t0, len, 9], [t0, len, 8.5], [t0, len, 8], [t0, null], [t0, null, 9], [t0, null, 8]];
+			for (const [t, n, px, col, big] of tries) {
 				b.style.fontSize = px ? px + 'px' : '';
 				b.classList.toggle('is-col', !!col);
+				b.classList.toggle('is-biglen', !!big);
 				const lenHTML = n == null ? '' : n.stack != null
 					? '<span class="portal-mine-len is-stack"><span>' + n.stack + '</span><span class="pm-unit">min</span></span>'
 					: n.line != null ? '<span class="portal-mine-len">' + n.line + ' min</span>'
@@ -4029,7 +4159,7 @@ function renderPackages() {
 	box.hidden = !rows.length;
 	if (!rows.length) { box.innerHTML = ''; return; }
 	const many = new Set(rows.map(p => p.sid || p.student)).size > 1;
-	// one line per package: "45 of 600 min left", then a bar of the minutes used and the minutes
+	// one line per package: its title and expiry (no minute count up there), then a bar of the minutes used and the minutes
 	// scheduled (TutorBird's TotalMinutesBooked), with a key under it. Assumes TutorBird's
 	// TotalMinutesUnused excludes booked minutes, so total = used + scheduled + left
 	box.innerHTML = rows.map(p => {
@@ -4037,10 +4167,10 @@ function renderPackages() {
 		const used = Math.max(0, total - left - sched);
 		const pc = n => Math.min(100, Math.round(n / total * 1000) / 10) + '%';
 		return '<div class="pk-row"><div class="pk-top"><span class="pk-left"><i class="fa-solid fa-layer-group" aria-hidden="true"></i><span class="pk-title">Active Package</span>'
-			+ (many ? esc(p.student || '') + ': ' : '') + '<b>' + left + '</b> of ' + total + ' min left</span>'
+			+ (many ? esc(p.student || '') : '') + '</span>'
 			+ '<span class="pk-exp">' + (p.expires ? 'Expires ' + pkgExpiry(p.expires) : 'No expiry') + '</span></div>'
 			+ '<div class="pk-bar" role="img" aria-label="' + used + ' minutes used, ' + sched + ' scheduled, ' + left + ' left, of ' + total + '"><i class="pk-used" style="width:' + pc(used) + '"></i><i class="pk-sched" style="width:' + pc(sched) + '"></i></div>'
-			+ '<div class="pk-key"><span><i class="pk-dot pk-used"></i>' + used + ' min used</span><span><i class="pk-dot pk-sched"></i>' + sched + ' min scheduled</span></div></div>';
+			+ '<div class="pk-key"><span><i class="pk-dot pk-used"></i>' + used + ' min used</span><span><i class="pk-dot pk-sched"></i>' + sched + ' min scheduled</span><span><i class="pk-dot pk-unused"></i>' + left + ' min unused</span></div></div>';
 	}).join('');
 }
 // "Lessons taken / 42 / 2,280 minutes": the lessons that are over (cancelled ones are never loaded;
@@ -4108,7 +4238,8 @@ function readOnlyLook() {
 function setView(view, save) {
 	if (view) portalView = view;
 	if (save) try { localStorage.setItem('tk-portal-view', portalView); } catch (e) {}
-	const none = document.getElementById('portal-table-section').classList.contains('is-none');
+	// (not linked: nothing to list, so List gives way to Month; linked with no lessons, List stays)
+	const none = document.getElementById('portal-table-section').classList.contains('is-none') && !!Portal.unlinked;
 	const v = none && portalView === 'list' ? 'month' : portalView;
 	const sw = document.getElementById('portal-view-toggle');
 	sw.dataset.view = document.getElementById('portal-table-section').dataset.view = v;
@@ -4154,18 +4285,21 @@ function placeViewbar() {
 	placeNotes();
 	if (typeof placeViewInd === 'function') requestAnimationFrame(() => placeViewInd(null));
 }
-// Under the lessons, in every view: the waitlist, then the lessons-taken card, then the small
-// notes ("Showing times over the next 90 days ...", and in Week the calendar's own notes down
-// to "Same-day reschedules ..."). In Week the waitlist's box goes in above the calendar's notes.
+// Right under the lessons (list, month or week calendar): the time zone line ("Showing times
+// over the next 90 days ..."). Then the waitlist and the lessons-taken card; in Week those go
+// in between the time zone line and the calendar's other notes.
 function placeNotes() {
 	const wl = document.getElementById('wl'), stats = document.getElementById('portal-stats');
 	if (wl && stats && wl.nextElementSibling !== stats) wl.after(stats);
+	// in Week the calendar's own time zone line stays right under it (and the key); the waitlist after it
 	const home = document.getElementById('wl-week-home');
-	const first = document.querySelector('#portal-week .cal-container > .subtitle');
+	const tzw = document.getElementById('tz-info'), tzLine = tzw && tzw.closest('.subtitle');
+	const first = tzLine ? tzLine.nextElementSibling : document.querySelector('#portal-week .cal-container > .subtitle');
 	if (home && first && home.nextElementSibling !== first) first.before(home);
+	// in List and Month, this section's time zone line right under the list and the month
 	const tz = document.querySelector('.portal-tz'), acct = document.getElementById('portal-tz-acct');
-	const sec = document.getElementById('portal-table-section');
-	if (stats && sec && stats.parentElement === sec && tz && acct && stats.nextElementSibling !== tz) stats.after(tz, acct);
+	const month = document.getElementById('portal-month');
+	if (month && tz && acct && month.nextElementSibling !== tz) month.after(tz, acct);
 }
 // over the week the controls sit in the calendar's wider box: padded in to the page's column,
 // so the switch and the gear are the same width and place in all three views
@@ -4413,6 +4547,8 @@ setView();
 	function acctRow(email) {
 		const portal = tapWord('Click') + ' <a href="login.html#tutorbird">here</a> to log in to the usual TutorBird portal instead';
 		// the email with "linked" (as in the Login page's box) on its own row, above the line
+		const line = document.querySelector('#portal-table-section .portal-title-line');
+		line.querySelectorAll('.ls-who').forEach(c => c.remove());
 		who.innerHTML = (email ? '<span class="ls-who"><strong title="' + esc(email) + '">' + esc(email) + '</strong><span class="ls-on" title="Linked to TutorBird"><img class="ls-tb" src="/media/referral/tutorbird.png" alt="" width="12" height="12">linked</span></span>' : '')
 			+ '<p class="portal-linked-note">' + (email
 			? 'This browser is linked to TutorBird and is displaying your live lesson information. '
@@ -4420,6 +4556,8 @@ setView();
 				+ '<span class="pl-change">' + tapWord('Click') + ' any lesson to cancel or reschedule. </span>'
 				+ portal + ', and ' + tapWord('click') + ' <button type="button" class="pl-link" id="portal-unlink">here</button> to unlink your email.'
 			: portal + '.') + '</p>';
+		// the chip goes up on the title's line (after Help), the note stays here
+		const chip = who.querySelector('.ls-who'); if (chip) line.appendChild(chip);
 		if (typeof readOnlyLook === 'function') readOnlyLook();   // "Click any lesson ..." only where lessons can be changed
 		const b = document.getElementById('portal-unlink');
 		// asks first (lesson-bar.js's popup), then unlinks
@@ -4428,10 +4566,10 @@ setView();
 	}
 	// a long email stays on the row: its end fades out before "linked" (only when it's cut off)
 	function fadeEmail() {
-		const st = who.querySelector('.ls-who strong');
+		const st = document.querySelector('#portal-table-section .portal-title-line .ls-who strong');
 		if (st) st.classList.toggle('is-clipped', st.scrollWidth > st.clientWidth + 1);
 	}
-	if (window.ResizeObserver) new ResizeObserver(fadeEmail).observe(who);
+	if (window.ResizeObserver) new ResizeObserver(fadeEmail).observe(document.querySelector('#portal-table-section .portal-title-line'));
 	if (document.fonts) document.fonts.ready.then(fadeEmail);
 	// Unlink: signed out here (the sample only pretends; reload to sign back in)
 	function unlink() {
@@ -4439,6 +4577,7 @@ setView();
 		else if (window.lessonBar && lessonBar.signOut) lessonBar.signOut();   // the sample's bar
 		barKey = '';
 		who.innerHTML = '';
+		document.querySelectorAll('#portal-table-section .portal-title-line .ls-who').forEach(c => c.remove());
 		Portal.signedIn = false; Portal.lessons = []; Portal.studentId = null;
 		Booking.moving = null;
 		bar.hidden = false;

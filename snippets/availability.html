@@ -1580,7 +1580,7 @@
       for (let wk = 0; wk < loadedWeeks(); wk++) {
         // Use the most permissive length (30-min = 2 slots) so the hour axis is
         // stable regardless of which week or lesson length is selected.
-        const wkGrid = classify(cachedEvents, buildWeek(new Date(), wk), 2);
+        const wkGrid = classify(cachedEvents, buildWeek(new Date(), wk * 7), 2);   // (buildWeek's offset is in days)
         for (let di = 0; di < wkGrid.length; di++) {
           for (let si = 0; si < SLOTS_PER_DAY; si++) {
             const s = wkGrid[di][si];

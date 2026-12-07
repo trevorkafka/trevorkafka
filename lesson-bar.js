@@ -488,7 +488,8 @@
 		var n0 = new Date(n.start); n0.setHours(0, 0, 0, 0);
 		var days = Math.round((n0 - t0) / 864e5);
 		var when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : null;
-		// a parent with more than one student: whose lesson it is
+		// a parent with more than one student: whose lesson it is ("for Max is today": while there's
+		// room, the "is" keeps the name and "today" from running together)
 		var who = d.students && d.students.length > 1 && n.student ? n.student.split(/\s+/)[0] : '';
 		var key = [n.start.getTime(), n.end.getTime(), who, zoomOn && d.zoom, live, days].join('|');
 		if (bar.dataset.key !== key) {
@@ -498,7 +499,7 @@
 			var name = '<span class="lb-date">' + esc(who) + '</span>';
 			bar.innerHTML = '<span class="lb-row">' + (live
 				? '<span><span class="lb-f8">' + (who ? name + '’s lesson' : 'Lesson') + ' in progress,</span><span class="lb-a8">' + (who ? name + ':' : 'In progress,') + '</span></span><span class="lb-in">ends in</span><span class="lb-count"></span>'
-				: '<span><span class="lb-f8">Next lesson' + (who ? ' for ' + name : '') + '</span><span class="lb-a8">' + (who ? name : 'Next') + ':</span>' + (when ? '' : '<span class="lb-f2"> on</span>') + '</span>'
+				: '<span><span class="lb-f8">Next lesson' + (who ? ' for ' + name : '') + '</span><span class="lb-a8">' + (who ? name : 'Next') + ':</span>' + (when ? (who ? '<span class="lb-f2"> is</span>' : '') : '<span class="lb-f2"> on</span>') + '</span>'
 					+ '<span class="lb-date">' + esc(when || fmtDate.format(n.start)) + '</span>'
 					+ (when ? '' : '<span class="lb-f1">(in ' + days + ' days)</span>')
 					+ '<span>at</span><span class="lb-date"><span class="lb-tfull">' + timeHtml(fmtTime.format(n.start)) + '</span><span class="lb-tshort">' + timeHtml(shortTime(n.start)) + '</span></span>'
