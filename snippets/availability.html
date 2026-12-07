@@ -511,6 +511,9 @@
     z-index: 1;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
+  /* past the last day loaded so far, while the rest is still loading: a
+     spinner in the space the days are dragged away from (placed by the drag) */
+  .calendar-days-more .loading-spinner { left: 20px; width: 24px; height: 24px; margin: -12px 0 0 -12px; opacity: 0; }
 
   .calendar.full-bleed .calendar-head-date,
   .calendar.full-bleed .calendar-body-wrap {
@@ -988,6 +991,12 @@
   function minDayOffset() { const f = window.weekMinDayOffset; const n = typeof f === 'function' ? Math.floor(Number(f())) : 0; return Number.isFinite(n) ? Math.min(0, n) : 0; }
   let cachedEvents = null;
   let loadInFlight = false;
+  // only part of the range is loaded and the rest is being fetched now
+  function moreDaysComing() { return loadInFlight && loadedDays < HORIZON_DAYS; }
+  // Fresh data arriving while the days are dragged, scrolled or gliding is
+  // drawn once they come to rest (the drag sets weekMoving), not mid-motion.
+  let weekMoving = () => false, redrawAtRest = false;
+  function renderWeekAtRest() { if (weekMoving()) redrawAtRest = true; else renderWeek(); }
 
   async function loadAndRender() {
     if (loadInFlight) return;          // retries can outlast the refresh interval
@@ -1030,7 +1039,7 @@
         loadedDays = QUICK_DAYS;
         syncedAt = events.syncedAt;
         renderRefreshed();
-        renderWeek();
+        renderWeekAtRest();
       }
     }).catch(() => {});
 
@@ -1043,7 +1052,7 @@
       saveEvents(events, HORIZON_DAYS);
       renderRefreshed();
       status.textContent = '';
-      renderWeek();
+      renderWeekAtRest();
     } catch (err) {
       try { await quick; } catch (e) {}   // let the quick request settle first
       if (!cachedEvents) {
@@ -2281,6 +2290,9 @@ function updateWeekNav(days) {
   let drag = null, glide = null, wheelDrag = null, wheelTimer = 0, justDragged = false;
   let bounceAnims = null;   // a wheel click's push past the end, while it eases out
   function stopBounce() { if (bounceAnims) { bounceAnims.forEach(a => a.cancel()); bounceAnims = null; } }
+  weekMoving = () => !!((drag && drag.on) || glide || wheelDrag);
+  // at rest: draw any data that came in while the days were moving
+  function atRest() { if (redrawAtRest) { redrawAtRest = false; renderWeek(); } }
   const tracks = () => Array.from(root.querySelectorAll('.calendar-days > .calendar-days-track:not(.calendar-days-old)'));
   const clips = () => Array.from(root.querySelectorAll('.calendar-days'));
   // the exact width (clientWidth rounds), so the days drawn in either side line up with the week's own
@@ -2293,6 +2305,14 @@ function updateWeekNav(days) {
     shadeMiniCal(day);
     // the days either side ride inside the week's own track, so this moves them too
     tracks().forEach(t => { t.style.transform = 'translateX(' + dx + 'px)'; });
+    // the loading spinner past the last day: centred in the space opened up, fading in as it opens
+    const more = root.querySelector('.calendar-days-more');
+    const spin = more && more.firstElementChild;
+    if (spin) {
+      const gap = Math.max(0, -dx - more._after);
+      spin.style.left = Math.max(20, gap / 2) + 'px';
+      spin.style.opacity = Math.max(0, Math.min(1, (gap - 12) / 36)).toFixed(3);
+    }
   }
   // the same three steps for a mouse (pointer events) and a finger (touch
   // events, which every mobile browser delivers reliably)
@@ -2407,6 +2427,22 @@ function updateWeekNav(days) {
     };
     make(-before, before);
     make(7, after);
+    // the days drawn reach the last one loaded, and more are on the way:
+    // a spinner waits in the space past it (see show)
+    const body = clips()[1];
+    if (after < SIDE_DAYS && moreDaysComing() && body) {
+      const el = document.createElement('div');
+      el.className = 'calendar-days-track calendar-days-old calendar-days-more';
+      el.setAttribute('aria-hidden', 'true');
+      el.style.right = 'auto';
+      el.style.width = 7 * colW + 'px';
+      el.innerHTML = '<div class="loading-spinner"></div>';
+      const x = (7 + after) * colW;
+      el.style.transform = 'translateX(' + x + 'px)';
+      el._after = after * colW;
+      (body.querySelector(':scope > .calendar-days-track:not(.calendar-days-old)') || body).appendChild(el);
+      sides.push({ el, x });
+    }
     return { sides, room: { before: before * colW, after: after * colW } };
   }
   function end() {
@@ -2470,12 +2506,13 @@ function updateWeekNav(days) {
       // at rest: redraw on the new week (it looks the same, so it's unseen)
       const moved = target !== dayOffset;
       dayOffset = target;
-      if (moved) renderWeek();
+      if (moved) { redrawAtRest = false; renderWeek(); }
       else {
         shadeMiniCal(dayOffset);
         d.sides.forEach(sd => sd.el.remove());
         tracks().forEach(t => { t.getAnimations().forEach(a => a.cancel()); t.style.transform = ''; });
         clips().forEach(c => c.classList.remove('sliding'));
+        atRest();
       }
     }, () => {});
   }
@@ -2528,6 +2565,7 @@ function updateWeekNav(days) {
         sides.forEach(sd => sd.el.remove());
         tracks().forEach(t => { t.getAnimations().forEach(a => a.cancel()); t.style.transform = ''; });
         clips().forEach(c => c.classList.remove('sliding'));
+        atRest();
       }, () => {});
     }
     if (!('IntersectionObserver' in window)) return;
