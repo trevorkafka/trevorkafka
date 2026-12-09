@@ -1,4 +1,23 @@
 [
+	{"date": "2026-12-07",
+	"vocabulary": [
+		{"word": "professors", "IPA": "/prəˈfɛ.sərz/", "translation": "教授（复数）"},
+		{"word": "judges", "IPA": "/ˈdʒʌ.dʒɪz/", "translation": "评委；法官（复数）"},
+		{"word": "meticulously", "IPA": "/məˈtɪ.kjə.lə.sli/", "translation": "一丝不苟地；细致地"},
+		{"word": "sheet", "IPA": "/ʃit/", "translation": "片；张；（细胞）片层"},
+		{"word": "humble", "IPA": "/ˈhʌm.bəl/", "translation": "使谦卑（v.）；谦虚的（adj.）"},
+		{"word": "modest", "IPA": "/ˈmɑ.dəst/", "translation": "谦虚的"},
+		{"word": "Gemini", "IPA": "/ˈdʒɛ.məˌnaɪ/", "translation": "Gemini（谷歌的AI）；双子座"},
+		{"word": "explain", "IPA": "/ɪkˈspleɪn/", "translation": "解释"},
+		{"word": "blocked", "IPA": "/blɑkt/", "translation": "封锁了；屏蔽了"},
+		{"word": "ban", "IPA": "/bæn/", "translation": "禁令；禁止"},
+		{"word": "UNESCO", "IPA": "/juˈnɛˌskoʊ/", "translation": "联合国教科文组织"},
+		{"word": "tired", "IPA": "/ˈtaɪ.ərd/", "translation": "累的"},
+		{"word": "crime", "IPA": "/kraɪm/", "translation": "犯罪"},
+		{"word": "cream", "IPA": "/krim/", "translation": "奶油；乳霜"},
+		{"word": "neutral", "IPA": "/ˈnu.trəl/", "translation": "中立的"},
+		{"word": "natural", "IPA": "/ˈnæ.tʃər.əl/", "translation": "自然的"}
+	]},
 	{"date": "2026-11-19",
 	"vocabulary": [
 		{"word": "near", "IPA": "/nir/", "translation": "近的"},
