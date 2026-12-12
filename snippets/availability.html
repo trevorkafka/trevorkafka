@@ -2305,14 +2305,16 @@ function updateWeekNav(days) {
     shadeMiniCal(day);
     // the days either side ride inside the week's own track, so this moves them too
     tracks().forEach(t => { t.style.transform = 'translateX(' + dx + 'px)'; });
-    // the loading spinner past the last day: centred in the space opened up, fading in as it opens
-    const more = root.querySelector('.calendar-days-more');
-    const spin = more && more.firstElementChild;
-    if (spin) {
-      const gap = Math.max(0, -dx - more._after);
-      spin.style.left = Math.max(20, gap / 2) + 'px';
+    // the loading spinner past the days drawn: centred in the space opened up, fading in as it opens
+    root.querySelectorAll('.calendar-days-more').forEach(more => {
+      const spin = more.firstElementChild;
+      if (!spin) return;
+      const after = more._side === 'after';
+      const gap = Math.max(0, after ? -dx - more._edge : dx - more._edge);
+      const pos = Math.max(20, gap / 2);
+      spin.style.left = (after ? pos : more._w - pos) + 'px';
       spin.style.opacity = Math.max(0, Math.min(1, (gap - 12) / 36)).toFixed(3);
-    }
+    });
   }
   // the same three steps for a mouse (pointer events) and a finger (touch
   // events, which every mobile browser delivers reliably)
@@ -2325,7 +2327,7 @@ function updateWeekNav(days) {
       // caught mid-glide or mid-scroll: hold the days exactly where they are
       const h = hold();
       drag.base = drag.dx = h.dx;
-      drag.sides = h.sides; drag.room = h.room; drag.caught = true;
+      drag.sides = h.sides; drag.room = h.room; drag.drawn = h.drawn; drag.caught = true;
     }
   }
   // Stop the week where it is now, ready to move on from there: a glide is
@@ -2338,13 +2340,13 @@ function updateWeekNav(days) {
       // mid-push: carry on from where the days are on screen now
       if (bounceAnims) { const main = tracks()[0], clip = root.querySelector('.calendar-days'); if (main && clip) w.dx = main.getBoundingClientRect().left - clip.getBoundingClientRect().left; }
       stopBounce();
-      d.base = d.dx = w.dx; d.sides = w.sides; d.room = w.room; d.raw = w.raw;
+      d.base = d.dx = w.dx; d.sides = w.sides; d.room = w.room; d.drawn = w.drawn; d.raw = w.raw;
     } else if (glide) {
       const g = glide; glide = null;
       const main = tracks()[0], clip = root.querySelector('.calendar-days');
       const xNow = main && clip ? main.getBoundingClientRect().left - clip.getBoundingClientRect().left : g.to;
       g.anims.forEach(a => a.cancel());
-      d.base = d.dx = xNow; d.sides = g.sides; d.room = g.room;
+      d.base = d.dx = xNow; d.sides = g.sides; d.room = g.room; d.drawn = g.drawn;
       if (g.step) d.stepN = g.n;
       show(xNow, g.sides);
       clips().forEach(c => { c.classList.remove('sliding'); c.classList.add('dragging'); });
@@ -2386,6 +2388,7 @@ function updateWeekNav(days) {
     drag.raw = drag.base + fx;
     drag.dx = resist(drag, drag.raw);
     show(drag.dx, drag.sides);
+    drawMoreSoon(drag);
     return true;
   }
   // px per ms over the last moments of the drag; zero if it was held still
@@ -2400,50 +2403,76 @@ function updateWeekNav(days) {
   // track, placed beside it, so all the days move as one piece: moved
   // separately, a phone draws each piece snapped to its own pixels and a thin
   // gap opens where they meet.
+  // Drawn SIDE_DAYS at a time: pushed past the last of them (with more days
+  // there), the next ones are drawn in while a spinner shows in the gap.
   function addSides() {
-    const before = Math.min(SIDE_DAYS, dayOffset - minDayOffset());
-    const after = Math.min(SIDE_DAYS, maxDayOffset() - dayOffset);
-    const [c0, c1] = (root.dataset.containers || '').split(',').map(Number);
+    const d = { sides: [], room: { before: 0, after: 0 }, drawn: { before: 0, after: 0 } };
+    drawMore(d, 'before');
+    drawMore(d, 'after');
+    return d;
+  }
+  // the days there are that way from the week on screen
+  function daysLeft(side) { return side === 'after' ? maxDayOffset() - dayOffset : dayOffset - minDayOffset(); }
+  function drawMore(d, side) {
     const colW = colWidth();
-    const sides = [];
-    const make = (k0, n) => {
-      if (n <= 0) return;
-      const first = buildWeek(new Date(), dayOffset + k0)[0];
-      const days = Array.from({ length: n }, (_, j) => addDays(first, j));
-      const html = [headCellsHTML(days), dayColsHTML(classify(cachedEvents, days, currentMinRun()), c0, c1, days)];
-      clips().forEach((clip, i) => {
-        const el = document.createElement('div');
-        el.className = 'calendar-days-track calendar-days-old';
-        el.setAttribute('aria-hidden', 'true');
-        el.style.right = 'auto';
-        el.style.width = days.length * colW + 'px';
-        el.innerHTML = html[i] || '';
-        const x = k0 * colW;
-        el.style.transform = 'translateX(' + x + 'px)';
-        (clip.querySelector(':scope > .calendar-days-track:not(.calendar-days-old)') || clip).appendChild(el);
-        sides.push({ el, x });
-        if (el.querySelector('.calendar-week-day')) document.dispatchEvent(new CustomEvent('weekdragdays', { detail: { root, track: el, days } }));
-      });
-    };
-    make(-before, before);
-    make(7, after);
-    // the days drawn reach the last one loaded, and more are on the way:
-    // a spinner waits in the space past it (see show)
+    const left = daysLeft(side);
+    const n = Math.min(SIDE_DAYS, left - d.drawn[side]);
+    if (n > 0) {
+      makeDays(d.sides, side === 'after' ? 7 + d.drawn[side] : -(d.drawn[side] + n), n, colW);
+      d.drawn[side] += n;
+      d.room[side] = d.drawn[side] * colW;
+    }
+    // more days past those drawn (or the rest of the range still loading):
+    // a spinner waits in the space past them (see show)
+    const old = d.sides.find(sd => sd.loader === side);
+    if (old) { old.el.remove(); d.sides.splice(d.sides.indexOf(old), 1); }
     const body = clips()[1];
-    if (after < SIDE_DAYS && moreDaysComing() && body) {
+    if (!body || !(d.drawn[side] < left || (side === 'after' && moreDaysComing()))) return;
+    const el = document.createElement('div');
+    el.className = 'calendar-days-track calendar-days-old calendar-days-more';
+    el.setAttribute('aria-hidden', 'true');
+    el.style.right = 'auto';
+    el.style.width = 7 * colW + 'px';
+    el.innerHTML = '<div class="loading-spinner"></div>';
+    const x = side === 'after' ? (7 + d.drawn[side]) * colW : -(d.drawn[side] + 7) * colW;
+    el.style.transform = 'translateX(' + x + 'px)';
+    el._side = side; el._edge = d.room[side]; el._w = 7 * colW;
+    (body.querySelector(':scope > .calendar-days-track:not(.calendar-days-old)') || body).appendChild(el);
+    d.sides.push({ el, x, loader: side });
+  }
+  // pushed past the days drawn, with more days that way: draw the next ones a
+  // moment later (the push itself stays smooth, and the spinner shows meanwhile)
+  function drawMoreSoon(d) {
+    if (d.moreTimer || !d.drawn || d.raw == null) return;
+    const side = d.raw < -d.room.after ? 'after' : d.raw > d.room.before ? 'before' : null;
+    if (!side || d.drawn[side] >= daysLeft(side)) return;
+    d.moreTimer = setTimeout(() => {
+      d.moreTimer = 0;
+      if (d !== drag && d !== wheelDrag) return;
+      drawMore(d, side);
+      d.dx = resist(d, d.raw);
+      show(d.dx, d.sides);
+      drawMoreSoon(d);
+    }, 150);
+  }
+  function makeDays(sides, k0, n, colW) {
+    const [c0, c1] = (root.dataset.containers || '').split(',').map(Number);
+    const first = buildWeek(new Date(), dayOffset + k0)[0];
+    const days = Array.from({ length: n }, (_, j) => addDays(first, j));
+    const html = [headCellsHTML(days), dayColsHTML(classify(cachedEvents, days, currentMinRun()), c0, c1, days)];
+    clips().forEach((clip, i) => {
       const el = document.createElement('div');
-      el.className = 'calendar-days-track calendar-days-old calendar-days-more';
+      el.className = 'calendar-days-track calendar-days-old';
       el.setAttribute('aria-hidden', 'true');
       el.style.right = 'auto';
-      el.style.width = 7 * colW + 'px';
-      el.innerHTML = '<div class="loading-spinner"></div>';
-      const x = (7 + after) * colW;
+      el.style.width = days.length * colW + 'px';
+      el.innerHTML = html[i] || '';
+      const x = k0 * colW;
       el.style.transform = 'translateX(' + x + 'px)';
-      el._after = after * colW;
-      (body.querySelector(':scope > .calendar-days-track:not(.calendar-days-old)') || body).appendChild(el);
+      (clip.querySelector(':scope > .calendar-days-track:not(.calendar-days-old)') || clip).appendChild(el);
       sides.push({ el, x });
-    }
-    return { sides, room: { before: before * colW, after: after * colW } };
+      if (el.querySelector('.calendar-week-day')) document.dispatchEvent(new CustomEvent('weekdragdays', { detail: { root, track: el, days } }));
+    });
   }
   function end() {
     if (!drag) return;
@@ -2472,7 +2501,8 @@ function updateWeekNav(days) {
       const f = -d.dx / colW;
       n = v < 0 ? Math.floor(f) + 1 : Math.ceil(f) - 1;
     }
-    n = Math.max(-TOSS_MAX_DAYS, Math.min(TOSS_MAX_DAYS, n));
+    const here = Math.round(-d.dx / colW);
+    n = Math.max(here - TOSS_MAX_DAYS, Math.min(here + TOSS_MAX_DAYS, n));
     n = Math.max(-Math.round(d.room.before / colW), Math.min(Math.round(d.room.after / colW), n));
     const target = dayOffset + n, to = -n * colW;
     const dist = Math.abs(to - d.dx);
@@ -2490,7 +2520,7 @@ function updateWeekNav(days) {
     tracks().forEach(t => { t.style.transform = 'translateX(' + to + 'px)'; anims.push(t.animate([{ transform: 'translateX(' + d.dx + 'px)' }, { transform: 'translateX(' + to + 'px)' }], opts)); });
     // already one frame in, so the release doesn't hold still for a frame
     if (ms > 50) anims.forEach(a => { a.currentTime = 1000 / 60; });
-    const g = glide = { anims, sides: d.sides, room: d.room, to, n, step: stepTo != null };
+    const g = glide = { anims, sides: d.sides, room: d.room, drawn: d.drawn, to, n, step: stepTo != null };
     followPauseNotices(root);
     // the mini calendar's box keeps pace with the days as they glide
     const follow = () => {
@@ -2543,7 +2573,7 @@ function updateWeekNav(days) {
       done = true;
       if (reduceMotion.matches || dayOffset >= maxDayOffset()) return;
       clips().forEach(c => c.classList.add('sliding'));
-      const { sides, room } = addSides();
+      const { sides, room, drawn } = addSides();
       const peak = -Math.min(room.after, colWidth() * 0.6);
       // out with an ease-out, back with an ease-in-out, no overshoot
       const frames = x => [
@@ -2557,7 +2587,7 @@ function updateWeekNav(days) {
       // the side days were only just drawn: start once they are on screen, all together
       anims.forEach(a => a.pause());
       requestAnimationFrame(() => requestAnimationFrame(() => anims.forEach(a => { if (a.playState === 'paused') a.play(); })));
-      const g = glide = { anims, sides, room, to: 0, n: 0, step: false };
+      const g = glide = { anims, sides, room, drawn, to: 0, n: 0, step: false };
       followPauseNotices(root);
       Promise.all(anims.map(a => a.finished)).then(() => {
         if (glide !== g) return;
@@ -2642,6 +2672,8 @@ function updateWeekNav(days) {
       const d = hold();
       const from = d.stepN != null ? d.stepN : Math.round(-d.dx / colW);
       const to = from + Math.sign(px);
+      const side = to > 0 ? 'after' : 'before';
+      if (Math.abs(to) * colW > d.room[side] + 1 && d.drawn && d.drawn[side] < daysLeft(side)) drawMore(d, side);
       if (to * colW <= d.room.after + 1 && -to * colW <= d.room.before + 1) { settle(d, 0, to); return; }
       // nothing further that way: push the days past the end (resisted) and spring
       // back once the clicks stop; more clicks meanwhile push a little further
@@ -2662,6 +2694,7 @@ function updateWeekNav(days) {
     wheelDrag.raw -= px;
     wheelDrag.dx = resist(wheelDrag, wheelDrag.raw);
     show(wheelDrag.dx, wheelDrag.sides);
+    drawMoreSoon(wheelDrag);
     clearTimeout(wheelTimer);
     wheelTimer = setTimeout(() => { const w = wheelDrag; wheelDrag = null; if (w) settle(w, 0); }, 160);
   }, { passive: false });
