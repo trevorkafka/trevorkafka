@@ -162,6 +162,9 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	.portal-title-line .ls-who { flex: 0 1 auto; min-width: 0; }
 	.portal-title-line h2 { flex: 0 1 auto; }
 	.portal-title-line .portal-help-btn { flex: none; }
+	/* the email chip, then Help, both pushed to the right; the title stays left */
+	.portal-title-line h2 { margin-right: auto; }
+	.pt-right { flex: 0 1 auto; min-width: 0; margin-left: auto; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px 12px; }
 	.portal-settings-btn { margin: 0; padding: 6px 9px; font: inherit; font-size: 0.95em; cursor: pointer; color: var(--color1); background: none; border: 1px solid var(--color4); border-radius: 999px; line-height: 1; }
 	.bk-card .bk-field select { margin: 0; width: 100%; }
 	/* List | Month | Week: one segmented switch, the view shown filled in */
@@ -864,6 +867,14 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 		#root .calendar-cell.lesson-on { background: var(--cal-available); }
 		#root .calendar-cell-container.lesson-seam { border-top-color: var(--gl-green); }
 	}
+	/* "Book this time" pill floating just above the hover preview (mouse screens);
+	   below it instead when the preview is at the top of the calendar (tip-below) */
+	#root .availability-block:hover { z-index: 5; }
+	#root .lesson-preview::before { content: 'Book this time'; position: absolute; left: 50%; bottom: calc(100% + 7px); transform: translateX(-50%); padding: 4px 8px; border-radius: 4px; background: #00606a; color: #fff; font-family: Arial, sans-serif; font-size: 11px; font-weight: bold; line-height: 1; white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); pointer-events: none; }
+	#root .lesson-preview::after { content: ''; position: absolute; left: 50%; bottom: calc(100% + 2px); transform: translateX(-50%); border: 5px solid transparent; border-bottom: 0; border-top-color: #00606a; pointer-events: none; }
+	#root .lesson-preview.tip-below::before { bottom: auto; top: calc(100% + 7px); }
+	#root .lesson-preview.tip-below::after { bottom: auto; top: calc(100% + 2px); border: 5px solid transparent; border-top: 0; border-bottom-color: #00606a; }
+	html.bk-ro #root .lesson-preview::before, html.bk-ro #root .lesson-preview::after { display: none; }
 	.tk-tapsel { position: absolute; left: 1px; right: 1px; z-index: 4; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; overflow: hidden;
 		background: #00808A; color: #fff; border-radius: 4px; box-shadow: 0 0 0 2px #fff, 0 2px 8px rgba(0, 0, 0, 0.35); font-family: Arial, sans-serif; font-size: 10px; font-weight: bold; line-height: 1.1; text-align: center; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; animation: tk-tapsel-in 0.15s ease-out; }
 	/* being dragged to a new time: lifted a little */
@@ -1089,6 +1100,11 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	.cal-container > .portal-viewbar { max-width: 1000px; margin-left: auto; margin-right: auto; padding: 0 16px; box-sizing: border-box; }
 	.cal-container > .portal-viewbar { margin-top: 0; margin-bottom: 8px; }
 	#portal-week #root + .legend { margin: 12px auto 0; }
+	/* in Week: the key at the controls' row's left, over the calendar (the status line, when there is one, just before it) */
+	#portal-week .portal-viewbar > .legend { flex: 1 1 20em; min-width: 0; max-width: none; margin: 0 auto 0 0; padding: 0; justify-content: flex-start; }
+	#portal-week .portal-viewbar > .legend .legend-keys { flex-wrap: wrap; justify-content: flex-start; gap: 6px 18px; }
+	.portal-viewbar:has(> .legend) > .portal-next { flex: 0 1 auto; margin: 0; }
+	@media (max-width: 600px) { #portal-week .portal-viewbar > .legend { order: 2; flex-basis: 100%; } }   /* on a phone: under the switch */
 	#portal-week .legend { justify-content: center; }   /* the snippet's Book button isn't on this page: the key alone, centred */
 	#portal-week .legend-keys { flex-wrap: wrap; justify-content: center; gap: 6px 18px; }
 	/* each key's mark centred on its words' line (the marks came from three ways of lining up) */
@@ -1264,7 +1280,7 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 			<!-- the title with the Help button on its line -->
 			<div class="portal-title-line">
 			<h2><i class="fa-solid fa-calendar-days"></i> <span class="pt-full">My Lessons</span><span class="pt-short" aria-hidden="true" hidden>My Lessons</span></h2>
-			<button type="button" class="portal-help-btn" id="portal-help" title="How booking works" aria-haspopup="dialog"><i class="fa-solid fa-circle-question" aria-hidden="true"></i>Help</button>
+			<span class="pt-right"><button type="button" class="portal-help-btn" id="portal-help" title="How booking works" aria-haspopup="dialog"><i class="fa-solid fa-circle-question" aria-hidden="true"></i>Help</button></span>
 			</div>
 			<div class="portal-head-btns">
 			<button type="button" class="portal-balance" id="portal-balance" hidden></button>
@@ -2826,6 +2842,14 @@ function bookFromBlock(block, e) {
 }
 
 function signedInForBooking() { return Booking.bookable(); }
+// The "Book this time" pill sits above the hover preview; where that would be
+// cut off by the top of the calendar, it goes below the preview instead.
+document.addEventListener('mousemove', e => {
+	if (!e.target.closest || !e.target.closest('#root .availability-block')) return;
+	const pv = document.querySelector('#root .lesson-preview.visible');
+	const wrap = pv && pv.closest('.calendar-body-wrap');
+	if (pv && wrap) pv.classList.toggle('tip-below', pv.getBoundingClientRect().top - 30 < wrap.getBoundingClientRect().top);
+});
 
 // =====================================================================
 // ?newbook (draft): the Book popup with the start and the end changed on their own
@@ -3647,7 +3671,9 @@ function renderMonth() {
 	probe.style.cssText = 'position:absolute;visibility:hidden;width:max-content';
 	probe.innerHTML = '<span class="portal-day-num">30</span><span class="portal-day-pills"><span class="portal-pill">' + pillParts(new Date(2000, 0, 1, 10, 30), 90) + '</span></span>';
 	box.querySelector('.portal-month-grid').appendChild(probe);
-	box.style.setProperty('--pm-col', Math.min(PM_COL_MAX, Math.ceil(probe.getBoundingClientRect().width)) + 'px');
+	const probeW = Math.ceil(probe.getBoundingClientRect().width);
+	// (drawn while hidden: no size to measure, so leave the columns to size themselves)
+	if (probeW) box.style.setProperty('--pm-col', Math.min(PM_COL_MAX, probeW) + 'px'); else box.style.removeProperty('--pm-col');
 	probe.remove();
 	const scroller = box.querySelector('.portal-month-scroll');
 	box.style.setProperty('--doc-w', document.documentElement.clientWidth + 'px');
@@ -4233,6 +4259,7 @@ function tapWord(w) { return TOUCH ? (w.charAt(0) === 'C' ? 'Tap' : 'tap') : w; 
 function tapText(html) { return TOUCH ? ('>' + html + '<').replace(/>([^<]*)</g, (m, t) => '>' + t.replace(/\bClick\b/g, 'Tap').replace(/\bclick\b/g, 'tap') + '<').slice(1, -1) : html; }
 function readOnlyLook() {
 	const ro = typeof Booking !== 'undefined' && Booking.enabled() && !Booking.bookable();
+	document.documentElement.classList.toggle('bk-ro', ro);   // no "Book this time" pill
 	document.querySelectorAll('.pl-change').forEach(e => { e.hidden = ro || !(typeof Booking !== 'undefined' && Booking.enabled()); });
 	const cta = document.getElementById('portal-book-cta');
 	if (cta && ro) cta.hidden = true;
@@ -4258,7 +4285,7 @@ function setView(view, save) {
 	const month = document.getElementById('portal-month');
 	const monthWas = month.hidden;
 	month.hidden = v !== 'month';
-	if (v === 'month' && monthWas && (Portal.lessons.length || none) && typeof renderMonth === 'function') { month.innerHTML = ''; renderMonth(); }   // lay out (and scroll to today) now it has a size
+	if (v === 'month' && monthWas && (Portal.lessons.length || document.getElementById('portal-table-section').classList.contains('is-none')) && typeof renderMonth === 'function') { month.innerHTML = ''; renderMonth(); }   // lay out (and scroll to today) now it has a size
 	const week = document.getElementById('portal-week');
 	const weekWas = week.hidden;
 	// the waitlist box: always under the lessons (the calendar in Week, the section's end otherwise)
@@ -4281,8 +4308,10 @@ function placeViewbar() {
 	const vb = document.getElementById('portal-viewbar'), next = document.getElementById('portal-next');
 	if (!vb) return;
 	const legend = document.querySelector('#portal-week .legend'), grid = document.querySelector('#portal-week #root');
-	if (legend && grid && legend.previousElementSibling !== grid) grid.after(legend);
 	const inWeek = portalView === 'week' && !!grid;
+	// in Week the key sits at the top left of the controls' row, over the calendar; otherwise back under the calendar (hidden with it)
+	const sw = vb.querySelector('.portal-vb-view');
+	if (legend && grid) { if (inWeek && sw) { if (legend.nextElementSibling !== sw) sw.before(legend); } else if (legend.previousElementSibling !== grid) grid.after(legend); }
 	// the status line ("Loading lessons") on the controls' row, at its left
 	if (next && vb.firstElementChild !== next) vb.insertBefore(next, vb.firstChild);
 	if (inWeek) { if (vb.nextElementSibling !== grid) grid.before(vb); }
@@ -4301,12 +4330,17 @@ function placeNotes() {
 	// in Week the calendar's own time zone line stays right under it (and the key); the waitlist after it
 	const home = document.getElementById('wl-week-home');
 	const tzw = document.getElementById('tz-info'), tzLine = tzw && tzw.closest('.subtitle');
-	const first = tzLine ? tzLine.nextElementSibling : document.querySelector('#portal-week .cal-container > .subtitle');
+	const tz = document.querySelector('.portal-tz'), acct = document.getElementById('portal-tz-acct');
+	let first = tzLine ? tzLine.nextElementSibling : document.querySelector('#portal-week .cal-container > .subtitle');
+	if (first && first === acct) first = acct.nextElementSibling;
 	if (home && first && home.nextElementSibling !== first) first.before(home);
 	// in List and Month, this section's time zone line right under the list and the month
-	const tz = document.querySelector('.portal-tz'), acct = document.getElementById('portal-tz-acct');
 	const month = document.getElementById('portal-month');
-	if (month && tz && acct && month.nextElementSibling !== tz) month.after(tz, acct);
+	if (month && tz && month.nextElementSibling !== tz) month.after(tz);
+	// the account's time zone note: right under the time zone line in all three views
+	// (in Week that's the calendar's own line, under its key)
+	const line = portalView === 'week' && tzLine ? tzLine : tz;
+	if (acct && line && line.nextElementSibling !== acct) line.after(acct);
 }
 // over the week the controls sit in the calendar's wider box: padded in to the page's column,
 // so the switch and the gear are the same width and place in all three views
@@ -4563,8 +4597,8 @@ setView();
 				+ '<span class="pl-change">' + tapWord('Click') + ' any lesson to cancel or reschedule. </span>'
 				+ portal + ', and ' + tapWord('click') + ' <button type="button" class="pl-link" id="portal-unlink">here</button> to unlink your email.'
 			: portal + '.') + '</p>';
-		// the chip goes up on the title's line (after Help), the note stays here
-		const chip = who.querySelector('.ls-who'); if (chip) line.appendChild(chip);
+		// the chip goes up on the title's line (before Help), the note stays here
+		const chip = who.querySelector('.ls-who'); if (chip) { const hb = document.getElementById('portal-help'); hb.parentNode.insertBefore(chip, hb); }
 		if (typeof readOnlyLook === 'function') readOnlyLook();   // "Click any lesson ..." only where lessons can be changed
 		const b = document.getElementById('portal-unlink');
 		// asks first (lesson-bar.js's popup), then unlinks
