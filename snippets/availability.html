@@ -239,7 +239,7 @@
   .legend-swatch.unavailable { background: var(--cal-surface); border: 1px solid var(--cal-border); }
   .legend-swatch.busy {
     background-color: var(--cal-busy);
-    background-image: repeating-linear-gradient(60deg, transparent, transparent 2px, var(--cal-busy-alt) 2px, var(--cal-busy-alt) 7px);   /* the calendar's own stripes */
+    background-image: repeating-linear-gradient(60deg, transparent, transparent 1.2px, var(--cal-busy-alt) 1.2px, var(--cal-busy-alt) 4px);   /* the calendar's own stripes, scaled down so the small swatch shows two or three */
   }
 
   /* Holiday key: the header chip's flag on its own, as on lessons.html. Shown
@@ -608,6 +608,9 @@
     display: flex;
     position: relative;
   }
+  /* while the days move, the browser keeps them on a layer of their own, so each
+     step of a drag, scroll or glide only shifts it instead of repainting every cell */
+  .calendar-days.sliding > .calendar-days-track { will-change: transform; }
   .calendar-days-old {
     position: absolute;
     inset: 0;
@@ -638,12 +641,12 @@
   .calendar-time-right { border-left: 1px solid var(--cal-border); }
   .calendar-cell { flex: 1; background: var(--cal-surface); }
   /* Saturday and Sunday: a slight accent tint down the whole day (header too),
-     over the plain and booked time; green and today's header keep their own look */
+     on the plain empty time only; green, booked and today's header look the same as on weekdays */
   .calendar-day-weekend { --cal-weekend: color-mix(in srgb, var(--cal-accent) 7%, transparent); }
   :root[data-theme="dark"] .calendar-day-weekend { --cal-weekend: color-mix(in srgb, var(--cal-accent) 12%, transparent); }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .calendar-day-weekend { --cal-weekend: color-mix(in srgb, var(--cal-accent) 12%, transparent); } }
   .calendar-head-cell.calendar-day-weekend:not(.calendar-head-cell-today),
-  .calendar-week-day.calendar-day-weekend .calendar-cell:not(.calendar-cell-actived) { background-image: linear-gradient(var(--cal-weekend), var(--cal-weekend)); }
+  .calendar-week-day.calendar-day-weekend .calendar-cell:not(.calendar-cell-actived):not(.calendar-cell-booked):not(.lesson-on) { background-image: linear-gradient(var(--cal-weekend), var(--cal-weekend)); }
   .calendar-cell-actived { background: var(--cal-available); }
   .calendar-cell-booked { background: transparent; }
 
@@ -825,6 +828,14 @@
   }
   /* the icon: Font Awesome's script swaps the <i> for an <svg>, so style both */
   .pause-notice i, .pause-notice svg { color: var(--cal-accent); margin-right: 7px; }
+  /* "Next available Mon, Jan 4 →" under a break's notice: glides the week there */
+  .pause-notice .pause-next-link {
+    display: block; margin: 4px auto 0; padding: 0; border: 0; background: none; font: inherit; font-weight: bold;
+    color: var(--cal-accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; pointer-events: auto;
+  }
+  .pause-notice .pause-next-link i, .pause-notice .pause-next-link svg { margin: 0 0 0 5px; transition: transform 0.15s ease; }
+  .pause-notice .pause-next-link:hover i, .pause-notice .pause-next-link:hover svg,
+  .pause-notice .pause-next-link:focus-visible i, .pause-notice .pause-next-link:focus-visible svg { transform: translateX(3px); }
   /* "Next available …" shown over a week with no bookable time; a click jumps there. */
   .next-avail-notice {
     font-family: inherit;
@@ -865,6 +876,15 @@
     :root:not([data-theme="light"]) .pause-notice { background: #302838; }
     :root:not([data-theme="light"]) .calendar-head-cell-today { background: #2E2733; }
   }
+  /* Stamp tooltips (setupStampTips): what a small mark on the calendar means,
+     on hover with a mouse or a tap on a touch screen. */
+  .tk-tip {
+    position: fixed; z-index: 10050; max-width: min(260px, calc(100vw - 8px)); box-sizing: border-box;
+    padding: 4px 9px; border-radius: 6px; pointer-events: none; text-align: center;
+    font-size: 12px; line-height: 1.35; font-weight: normal; white-space: normal;
+    background: var(--color1, #3C303E); color: var(--color3, #F5EEE2); box-shadow: 0 2px 8px #0004;
+  }
+  .tk-tip[hidden] { display: none; }
 </style>
 <div class="cal-container">
 <div class="mini-cal" id="mini-cal" role="group" aria-label="Jump to a week"></div>
@@ -986,6 +1006,32 @@
 
   let dayOffset = 0;   // the calendar shows seven days from today + this many (a day picked in the sidebar, or the pager)
   function maxDayOffset() { return loadedWeeks() * 7 - 7; }
+  // The first bookable start for the chosen length (after the 12-hour notice, as
+  // classify marks it), for a page's "(next available Mon, Dec 14, 1:00 PM)".
+  // Worked out once per data / length change (and once a minute, as the notice moves).
+  let nextAvailMemo = { key: '', ts: null };
+  function nextAvailable() {
+    if (!cachedEvents) return null;
+    const key = [cachedEvents.length, loadedDays, currentMinRun(), Math.floor(Date.now() / 60000)].join('|');
+    if (nextAvailMemo.key === key && nextAvailMemo.events === cachedEvents) return nextAvailMemo.ts;
+    const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+    const n = (loadedDays || HORIZON_DAYS) + 7, days = [];
+    for (let k = 0; k < n; k++) days.push(addDays(today0, k));
+    const grid = classify(cachedEvents, days, currentMinRun());
+    let ts = null;
+    for (let di = 0; di < grid.length && ts == null; di++) { const si = grid[di].indexOf(1); if (si >= 0) ts = slotTime(days[di], si); }
+    nextAvailMemo = { key, events: cachedEvents, ts };
+    return ts;
+  }
+  // fills every "(next available ...)" spot a page has (.legend-next-avail; lessons.html's booking-window sentence)
+  function updateNextAvail() {
+    const els = document.querySelectorAll('.legend-next-avail');
+    if (!els.length) return;
+    const ts = nextAvailable();
+    // the date is a button (class next-avail-go, data-ts) the page can make jump to that day
+    const html = ts == null ? '' : ' (next available <button type="button" class="pl-link next-avail-go" data-go-ts="' + ts + '">' + escapeHTML(new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(ts))) + '</button>)';
+    els.forEach(el => { if (el.innerHTML !== html) el.innerHTML = html; el.hidden = !html; });
+  }
   // how far back the week can go: today, unless the page lets it show past days
   // (lessons.html's "View past events": back to the family's first lesson)
   function minDayOffset() { const f = window.weekMinDayOffset; const n = typeof f === 'function' ? Math.floor(Number(f())) : 0; return Number.isFinite(n) ? Math.min(0, n) : 0; }
@@ -1178,6 +1224,7 @@
     // a week change (the < > buttons, a day picked) is instant: no slide
     render(root, days, grid);
     renderMiniCal();
+    updateNextAvail();
   }
 
   // the system's reduced-motion setting (the drag hint's bounce follows it)
@@ -1343,6 +1390,15 @@
       if (cell) { cell.classList.remove('cal-today-pulse'); void cell.offsetWidth; cell.classList.add('cal-today-pulse'); setTimeout(() => cell.classList.remove('cal-today-pulse'), 1200); }
       return;
     }
+    window.calGlideTo(target);
+  };
+  // Glide the week to start on day `target` (days from today), as the Today key does
+  // (pages call it too: lessons.html's "next available" date)
+  window.calGlideTo = function (target) {
+    const root = document.getElementById('root');
+    if (!root || !cachedEvents) return;
+    target = Math.max(minDayOffset(), Math.min(maxDayOffset(), target));
+    if (target === dayOffset) return;
     if (root._glideDays && root._glideDays(target - dayOffset)) return;
     // further than the days drawn either side: fast-forward to a week beside today, then
     // glide the rest of the way in (the mini calendar follows the glide)
@@ -1585,7 +1641,11 @@
     // when paging between them. Unavailable/empty slots don't count.
     // 4 slots = 1 hour.
     let earliest = SLOTS_PER_DAY, latest = -1;
-    if (!loading && cachedEvents) {
+    // (worked out once per schedule and day: it's the slow part of a redraw)
+    const rangeKey = loadedWeeks() + '|' + new Date().toDateString();
+    const rc = render._range;
+    if (!loading && cachedEvents && rc && rc.events === cachedEvents && rc.key === rangeKey) { earliest = rc.earliest; latest = rc.latest; }
+    else if (!loading && cachedEvents) {
       for (let wk = 0; wk < loadedWeeks(); wk++) {
         // Use the most permissive length (30-min = 2 slots) so the hour axis is
         // stable regardless of which week or lesson length is selected.
@@ -1600,6 +1660,7 @@
           }
         }
       }
+      render._range = { events: cachedEvents, key: rangeKey, earliest, latest };
     }
     // Start: round the earliest slot DOWN to the hour (a slot on the hour starts
     // the grid). End: round the end of the latest slot UP to the hour (no padding
@@ -1870,6 +1931,8 @@ function attachHover(root, grid, startSlot) {
       const cells = col.querySelectorAll('.calendar-cell');
       let shownStart = -1;
       function place(clientY) {
+        // not while the days move under the cursor: it would measure the page every frame
+        if (weekMoving()) { if (painted.length) { preview.classList.remove('visible'); paintCells(null); } return; }
         // 60 min, or 45 where the opening is shorter than an hour
         let minutes = runEnd - runStart >= 4 ? 60 : 45;
         let lenSlots = minutes / 15;
@@ -2022,6 +2085,25 @@ function renderPauseNotice(root, days) {
     el.className = 'pause-notice';
     el.setAttribute('role', 'note');
     el.innerHTML = `<i class="fa-solid fa-circle-info"></i>${escapeHTML(msg)}`;
+    // after the break: a link that glides the week to the first bookable day
+    if (endKnown) {
+      let next = -1;
+      const avail1 = fullGrid.map(slots => slots.some(st => st === 1));
+      for (let k = j; k < N; k++) if (avail1[k]) { next = k; break; }
+      if (next >= 0) {
+        const go = document.createElement('button');
+        go.type = 'button';
+        go.className = 'pause-next-link';
+        go.innerHTML = `Next available ${escapeHTML(new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).format(addDays(today0, next)))} <i class="fa-solid fa-arrow-right"></i>`;
+        go.addEventListener('click', e => {
+          e.stopPropagation();
+          // whole weeks from where the week is now, as the pager steps
+          const target = dayOffset + 7 * Math.floor((next - dayOffset) / 7);
+          if (window.calGlideTo) window.calGlideTo(target);
+        });
+        el.appendChild(go);
+      }
+    }
     el.style.maxWidth = maxW + 'px';
     el.style.visibility = 'hidden';
     clip.appendChild(el);
@@ -2072,9 +2154,13 @@ function placePauseNotices(root) {
   const clip = root.querySelector('.calendar-body .calendar-days');
   if (!info || !clip || !info.notices.length) return;
   const main = clip.querySelector(':scope > .calendar-days-track:not(.calendar-days-old)');
-  const W = clip.clientWidth, colW = W / 7;
+  // the drag code knows the column width and where the days are while they move:
+  // read off it, so placing the notices each frame forces no layout
+  const known = root._colWidth ? root._colWidth() : 0;
+  const W = known ? known * 7 : clip.clientWidth, colW = W / 7;
   if (!main || !colW) return;
-  const x = main.getBoundingClientRect().left - clip.getBoundingClientRect().left;
+  let x = root._trackX ? root._trackX() : null;
+  if (x == null) x = main.getBoundingClientRect().left - clip.getBoundingClientRect().left;
   const p = info.visStart - x / colW;
   for (const n of info.notices) {
     if (!n.el.isConnected) continue;
@@ -2248,7 +2334,7 @@ function makeDemoEvents() {
   window.addEventListener('resize', update);
   // Run after each render so the class is reapplied when innerHTML is rebuilt.
   const obs = new MutationObserver(update);
-  obs.observe(document.getElementById('root') || document.body, { childList: true, subtree: true });
+  obs.observe(document.getElementById('root') || document.body, { childList: true });
   update();
 })();
 
@@ -2284,6 +2370,7 @@ function updateWeekNav(days) {
   const TOSS_MS = 250;        // a toss carries about this long's worth of its speed
   const TOSS_MAX_DAYS = 21;   // and never more than three weeks
   const SIDE_DAYS = TOSS_MAX_DAYS;      // days drawn in either side for the drag
+  const FIRST_DAYS = 7;                 // of which drawn at the very start (the rest a week per frame)
   const VEL_WINDOW_MS = 100;  // release speed is averaged over the last moments
   // an ease-out whose speed only ever falls, starting at 3x its average
   const EASE = 'cubic-bezier(0.33, 1, 0.68, 1)';
@@ -2296,7 +2383,43 @@ function updateWeekNav(days) {
   const tracks = () => Array.from(root.querySelectorAll('.calendar-days > .calendar-days-track:not(.calendar-days-old)'));
   const clips = () => Array.from(root.querySelectorAll('.calendar-days'));
   // the exact width (clientWidth rounds), so the days drawn in either side line up with the week's own
-  const colWidth = () => { const clip = root.querySelector('.calendar-days'); return clip ? clip.getBoundingClientRect().width / 7 : 1; };
+  // Measured once per drawn calendar (and again after a resize): read on every
+  // move or frame, a fresh measure would force the browser to restyle and lay
+  // out the page mid-motion.
+  let colWClip = null, colWSize = 0;
+  const colWidth = () => {
+    const clip = root.querySelector('.calendar-days');
+    if (!clip) return 1;
+    if (clip !== colWClip || !colWSize) { colWClip = clip; colWSize = clip.getBoundingClientRect().width / 7; }
+    return colWSize || 1;
+  };
+  if (window.ResizeObserver) new ResizeObserver(() => { colWSize = 0; }).observe(root);
+  window.addEventListener('resize', () => { colWSize = 0; });
+  root._colWidth = () => (colWClip && colWClip.isConnected && colWSize) || 0;
+  // Moving states, as classes on the clips: 'sliding' whenever the days move,
+  // plus 'dragging' while a pointer holds them. Classes are only ever added
+  // mid-motion and cleared at rest: each change restyles every cell.
+  function moving(asDrag) { clips().forEach(c => { c.classList.add('sliding'); if (asDrag) c.classList.add('dragging'); }); }
+  function stopped() { clips().forEach(c => c.classList.remove('sliding', 'dragging')); }
+  // The glide's ease, worked out here so where the days are mid-glide can be
+  // known without measuring the page.
+  function easeAt(t) {
+    const x1 = 0.33, y1 = 1, x2 = 0.68, y2 = 1;
+    const bx = u => 3 * x1 * u * (1 - u) * (1 - u) + 3 * x2 * u * u * (1 - u) + u * u * u;
+    const by = u => 3 * y1 * u * (1 - u) * (1 - u) + 3 * y2 * u * u * (1 - u) + u * u * u;
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (bx(m) < t) lo = m; else hi = m; }
+    return by((lo + hi) / 2);
+  }
+  // where a glide has got to (null if it can't be worked out)
+  function glideX(g) {
+    if (!g || g.from == null || !g.anims.length) return null;
+    const a = g.anims[0], t = a.currentTime;
+    if (t == null || !g.ms) return g.to;
+    const f = Math.max(0, Math.min(1, t / g.ms));
+    return g.from + (g.to - g.from) * easeAt(f);
+  }
+  root._trackX = () => drag && drag.on ? drag.dx : wheelDrag && !bounceAnims ? wheelDrag.dx : glide ? glideX(glide) : null;
   let shownDay = null;
   function show(dx, sides) {
     // the week label follows the days under the pointer
@@ -2325,7 +2448,7 @@ function updateWeekNav(days) {
     shownDay = null;
     if (glide || wheelDrag) {
       // caught mid-glide or mid-scroll: hold the days exactly where they are
-      const h = hold();
+      const h = hold(true);
       drag.base = drag.dx = h.dx;
       drag.sides = h.sides; drag.room = h.room; drag.drawn = h.drawn; drag.caught = true;
     }
@@ -2333,7 +2456,7 @@ function updateWeekNav(days) {
   // Stop the week where it is now, ready to move on from there: a glide is
   // caught where it has got to, a wheel scroll taken over, and otherwise the
   // days either side are drawn in.
-  function hold() {
+  function hold(asDrag, full) {
     const d = { x0: 0, y0: 0, base: 0, dx: 0, on: false, pts: [] };
     if (wheelDrag) {
       const w = wheelDrag; wheelDrag = null; clearTimeout(wheelTimer);
@@ -2341,21 +2464,25 @@ function updateWeekNav(days) {
       if (bounceAnims) { const main = tracks()[0], clip = root.querySelector('.calendar-days'); if (main && clip) w.dx = main.getBoundingClientRect().left - clip.getBoundingClientRect().left; }
       stopBounce();
       d.base = d.dx = w.dx; d.sides = w.sides; d.room = w.room; d.drawn = w.drawn; d.raw = w.raw;
+      moving(asDrag);
     } else if (glide) {
       const g = glide; glide = null;
-      const main = tracks()[0], clip = root.querySelector('.calendar-days');
-      const xNow = main && clip ? main.getBoundingClientRect().left - clip.getBoundingClientRect().left : g.to;
+      let xNow = glideX(g);
+      if (xNow == null) {
+        const main = tracks()[0], clip = root.querySelector('.calendar-days');
+        xNow = main && clip ? main.getBoundingClientRect().left - clip.getBoundingClientRect().left : g.to;
+      }
       g.anims.forEach(a => a.cancel());
       d.base = d.dx = xNow; d.sides = g.sides; d.room = g.room; d.drawn = g.drawn;
       if (g.step) d.stepN = g.n;
       show(xNow, g.sides);
-      clips().forEach(c => { c.classList.remove('sliding'); c.classList.add('dragging'); });
+      moving(asDrag);
     } else {
       // a week-button slide in progress stops, and the move starts from there
       root.querySelectorAll('.calendar-days-old').forEach(el => el.remove());
       tracks().forEach(t => t.getAnimations().forEach(a => a.cancel()));
-      clips().forEach(c => { c.classList.remove('sliding'); c.classList.add('dragging'); });
-      Object.assign(d, addSides());
+      moving(asDrag);
+      Object.assign(d, addSides(full ? SIDE_DAYS : FIRST_DAYS));
     }
     followPauseNotices(root);
     return d;
@@ -2373,12 +2500,13 @@ function updateWeekNav(days) {
       if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(fx)) { const d = drag; drag = null; if (d.caught) settle(d, 0); return false; }
       if (Math.abs(fx) < 8) return false;
       drag.on = true;
+      moving(true);
       if (!drag.sides) {
         // a week-button slide in progress stops, and the drag starts from there
         root.querySelectorAll('.calendar-days-old').forEach(el => el.remove());
         tracks().forEach(t => t.getAnimations().forEach(a => a.cancel()));
-        clips().forEach(c => { c.classList.remove('sliding'); c.classList.add('dragging'); });
-        Object.assign(drag, addSides());
+        moving(true);
+        Object.assign(drag, addSides(FIRST_DAYS));
       }
       followPauseNotices(root);
     }
@@ -2405,18 +2533,36 @@ function updateWeekNav(days) {
   // gap opens where they meet.
   // Drawn SIDE_DAYS at a time: pushed past the last of them (with more days
   // there), the next ones are drawn in while a spinner shows in the gap.
-  function addSides() {
+  // Only FIRST_DAYS either side at first (drawing them all at once held up the
+  // first moment of a drag); the rest come a week per frame, well before a
+  // drag or toss can reach them.
+  function addSides(first) {
     const d = { sides: [], room: { before: 0, after: 0 }, drawn: { before: 0, after: 0 } };
-    drawMore(d, 'before');
-    drawMore(d, 'after');
+    drawMore(d, 'before', first);
+    drawMore(d, 'after', first);
+    if (first < SIDE_DAYS) fillSides(d);
     return d;
+  }
+  function fillSides(d) {
+    requestAnimationFrame(() => {
+      // only while these days are still the ones moving
+      const live = d === drag || d === wheelDrag || (glide && glide.sides === d.sides);
+      if (!live) return;
+      const want = side => Math.min(SIDE_DAYS, daysLeft(side)) - d.drawn[side];
+      const side = want('after') > 0 && d.drawn.after <= d.drawn.before ? 'after' : want('before') > 0 ? 'before' : want('after') > 0 ? 'after' : null;
+      if (!side) return;
+      drawMore(d, side, FIRST_DAYS);
+      // a drag or scroll held back at the old edge moves on now there are days there
+      if ((d === drag || d === wheelDrag) && d.raw != null && !bounceAnims) { d.dx = resist(d, d.raw); show(d.dx, d.sides); }
+      fillSides(d);
+    });
   }
   // the days there are that way from the week on screen
   function daysLeft(side) { return side === 'after' ? maxDayOffset() - dayOffset : dayOffset - minDayOffset(); }
-  function drawMore(d, side) {
+  function drawMore(d, side, most = SIDE_DAYS) {
     const colW = colWidth();
     const left = daysLeft(side);
-    const n = Math.min(SIDE_DAYS, left - d.drawn[side]);
+    const n = Math.min(most, left - d.drawn[side]);
     if (n > 0) {
       makeDays(d.sides, side === 'after' ? 7 + d.drawn[side] : -(d.drawn[side] + n), n, colW);
       d.drawn[side] += n;
@@ -2489,7 +2635,7 @@ function updateWeekNav(days) {
     if (reduceMotion.matches || drag || !cachedEvents || !n || !colWidth()) return false;
     const room = { before: Math.min(SIDE_DAYS, dayOffset - minDayOffset()), after: Math.min(SIDE_DAYS, maxDayOffset() - dayOffset) };
     if (n > room.after || -n > room.before) return false;
-    settle(hold(), 0, n);
+    settle(hold(false, true), 0, n);
     return true;
   };
   function settle(d, v, stepTo) {
@@ -2503,6 +2649,10 @@ function updateWeekNav(days) {
     }
     const here = Math.round(-d.dx / colW);
     n = Math.max(here - TOSS_MAX_DAYS, Math.min(here + TOSS_MAX_DAYS, n));
+    for (const side of ['after', 'before']) {
+      const far = side === 'after' ? n * colW : -n * colW;
+      if (d.drawn && far > d.room[side] + 1) { const more = Math.min(SIDE_DAYS, daysLeft(side)) - d.drawn[side]; if (more > 0) drawMore(d, side, more); }
+    }
     n = Math.max(-Math.round(d.room.before / colW), Math.min(Math.round(d.room.after / colW), n));
     const target = dayOffset + n, to = -n * colW;
     const dist = Math.abs(to - d.dx);
@@ -2514,19 +2664,19 @@ function updateWeekNav(days) {
     if (!dist) ms = 0;
     shownDay = target;
     updateWeekNav(buildWeek(new Date(), target));
-    clips().forEach(c => { c.classList.remove('dragging'); c.classList.add('sliding'); });
+    moving(false);   // (a drag's closed hand stays until the days come to rest)
     const opts = { duration: ms, easing: EASE, fill: 'forwards' };
     const anims = [];
     tracks().forEach(t => { t.style.transform = 'translateX(' + to + 'px)'; anims.push(t.animate([{ transform: 'translateX(' + d.dx + 'px)' }, { transform: 'translateX(' + to + 'px)' }], opts)); });
     // already one frame in, so the release doesn't hold still for a frame
     if (ms > 50) anims.forEach(a => { a.currentTime = 1000 / 60; });
-    const g = glide = { anims, sides: d.sides, room: d.room, drawn: d.drawn, to, n, step: stepTo != null };
+    const g = glide = { anims, sides: d.sides, room: d.room, drawn: d.drawn, to, n, step: stepTo != null, from: d.dx, ms };
     followPauseNotices(root);
     // the mini calendar's box keeps pace with the days as they glide
     const follow = () => {
       if (glide !== g) return;
-      const main = tracks()[0], clip = root.querySelector('.calendar-days');
-      if (main && clip) shadeMiniCal(dayOffset + Math.round((clip.getBoundingClientRect().left - main.getBoundingClientRect().left) / colW));
+      const x = glideX(g);
+      if (x != null) shadeMiniCal(dayOffset + Math.round(-x / colW));
       requestAnimationFrame(follow);
     };
     if (ms) requestAnimationFrame(follow);
@@ -2541,7 +2691,7 @@ function updateWeekNav(days) {
         shadeMiniCal(dayOffset);
         d.sides.forEach(sd => sd.el.remove());
         tracks().forEach(t => { t.getAnimations().forEach(a => a.cancel()); t.style.transform = ''; });
-        clips().forEach(c => c.classList.remove('sliding'));
+        stopped();
         atRest();
       }
     }, () => {});
@@ -2573,7 +2723,7 @@ function updateWeekNav(days) {
       done = true;
       if (reduceMotion.matches || dayOffset >= maxDayOffset()) return;
       clips().forEach(c => c.classList.add('sliding'));
-      const { sides, room, drawn } = addSides();
+      const { sides, room, drawn } = addSides(FIRST_DAYS);
       const peak = -Math.min(room.after, colWidth() * 0.6);
       // out with an ease-out, back with an ease-in-out, no overshoot
       const frames = x => [
@@ -2594,7 +2744,7 @@ function updateWeekNav(days) {
         glide = null;
         sides.forEach(sd => sd.el.remove());
         tracks().forEach(t => { t.getAnimations().forEach(a => a.cancel()); t.style.transform = ''; });
-        clips().forEach(c => c.classList.remove('sliding'));
+        stopped();
         atRest();
       }, () => {});
     }
@@ -2669,7 +2819,7 @@ function updateWeekNav(days) {
     e.preventDefault();
     const px = wx * scale;
     if (click) {
-      const d = hold();
+      const d = hold(false);
       const from = d.stepN != null ? d.stepN : Math.round(-d.dx / colW);
       const to = from + Math.sign(px);
       const side = to > 0 ? 'after' : 'before';
@@ -2690,7 +2840,7 @@ function updateWeekNav(days) {
       wheelTimer = setTimeout(() => { const w = wheelDrag; wheelDrag = null; stopBounce(); if (w) settle(w, 0); }, 170);
       return;
     }
-    if (!wheelDrag) { wheelDrag = hold(); wheelDrag.raw = wheelDrag.dx; }
+    if (!wheelDrag) { wheelDrag = hold(false); wheelDrag.raw = wheelDrag.dx; }
     wheelDrag.raw -= px;
     wheelDrag.dx = resist(wheelDrag, wheelDrag.raw);
     show(wheelDrag.dx, wheelDrag.sides);
@@ -2734,6 +2884,116 @@ function updateWeekNav(days) {
   update();
 })();
 
+// Stamp tooltips: the small marks on the calendars (today's corner, holiday flags,
+// and on lessons.html students' stamps, attendance badges, AM suns) say what they
+// mean in a tooltip, on hover with a mouse or a tap on a touch screen. Marks drawn
+// as ::before/::after are found by their computed position, since a pseudo-element
+// can't be hovered on its own. Pages add their own marks with
+// window.tkStampTips.add({ sel, pseudo, text, pass }), or queue them in
+// window.tkStampTipQueue before this runs. pass: a tap still reaches the mark's
+// own handler (otherwise the tap only shows the tip).
+(function setupStampTips() {
+  if (window.tkStampTips && window.tkStampTips.add) return;
+  const defs = [];
+  const KEYS = '.legend, .legend-keys, .portal-month-key, .portal-list-key, .kid-key';
+  const ROOTS = 'trevorkafka-availability, #root, #portal-week, #portal-month, #portal-table, .mini-cal, .wl-list';
+  let tip = null, shownFor = null, titled = null, hideT = 0, raf = 0, pt = null, lastType = 'mouse';
+  const num = v => { const n = parseFloat(v); return isFinite(n) ? n : null; };
+  function box(node, which) {
+    const cs = getComputedStyle(node, which);
+    if (!cs || cs.content === 'none' || cs.content === 'normal' || cs.display === 'none') return null;
+    let w = num(cs.width) || 0, h = num(cs.height) || 0;
+    if (cs.boxSizing !== 'border-box') {
+      w += (num(cs.paddingLeft) || 0) + (num(cs.paddingRight) || 0) + (num(cs.borderLeftWidth) || 0) + (num(cs.borderRightWidth) || 0);
+      h += (num(cs.paddingTop) || 0) + (num(cs.paddingBottom) || 0) + (num(cs.borderTopWidth) || 0) + (num(cs.borderBottomWidth) || 0);
+    }
+    if (!w || !h) return null;
+    const r = node.getBoundingClientRect();
+    const x0 = r.left + node.clientLeft, y0 = r.top + node.clientTop;
+    let l = num(cs.left), t = num(cs.top);
+    if (l === null) { const rr = num(cs.right); if (rr === null) return null; l = node.clientWidth - rr - w; }
+    if (t === null) { const bb = num(cs.bottom); if (bb === null) return null; t = node.clientHeight - bb - h; }
+    const tr = cs.translate && cs.translate !== 'none' ? cs.translate.split(' ') : [];
+    const tx = num(tr[0]) || 0, ty = num(tr[1]) || 0;
+    return { left: x0 + l + tx, top: y0 + t + ty, right: x0 + l + tx + w, bottom: y0 + t + ty + h };
+  }
+  function hit(x, y, touch) {
+    let best = null;
+    for (const d of defs) {
+      const slop = d.pseudo ? (touch ? 6 : 1) : (touch ? 2 : 0);
+      for (const n of document.querySelectorAll(d.sel)) {
+        const o = n.getBoundingClientRect();
+        if (!o.width && !o.height) continue;
+        const pad = d.pseudo ? 20 : slop;
+        if (x < o.left - pad || x > o.right + pad || y < o.top - pad || y > o.bottom + pad) continue;
+        if (n.closest(KEYS)) continue;
+        const r = d.pseudo ? box(n, d.pseudo) : o;
+        if (!r || x < r.left - slop || x > r.right + slop || y < r.top - slop || y > r.bottom + slop) continue;
+        const area = (r.right - r.left) * (r.bottom - r.top);
+        if (!best || area < best.area) best = { n, d, r, area };
+      }
+    }
+    if (!best) return null;
+    // something else on top of the mark (a popup, the navbar): no tip
+    const top = document.elementFromPoint(x, y), n = best.n;
+    if (!top) return null;
+    const root = n.closest(ROOTS);
+    if (root ? !root.contains(top) : !(top === n || n.contains(top) || top.contains(n))) return null;
+    const text = typeof best.d.text === 'function' ? best.d.text(n) : best.d.text;
+    return text ? { n, r: best.r, text, pass: !!best.d.pass } : null;
+  }
+  function untitle() { if (titled) { if (titled.dataset.tkTitle != null) titled.setAttribute('title', titled.dataset.tkTitle); delete titled.dataset.tkTitle; titled = null; } }
+  function show(h) {
+    if (!tip) { tip = document.createElement('div'); tip.className = 'tk-tip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true; document.body.appendChild(tip); }
+    // the browser's own tooltip of the block under the mark would show as well: held back meanwhile
+    const tn = h.n.closest('[title]');
+    if (tn !== titled) { untitle(); if (tn) { titled = tn; tn.dataset.tkTitle = tn.getAttribute('title'); tn.removeAttribute('title'); } }
+    if (tip.textContent !== h.text) tip.textContent = h.text;
+    shownFor = h.n;
+    tip.hidden = false;
+    const vw = document.documentElement.clientWidth, tw = tip.offsetWidth, th = tip.offsetHeight;
+    const x = Math.max(4, Math.min(vw - tw - 4, (h.r.left + h.r.right) / 2 - tw / 2));
+    let y = h.r.top - th - 6;
+    if (y < 4) y = h.r.bottom + 6;
+    tip.style.left = Math.round(x) + 'px';
+    tip.style.top = Math.round(y) + 'px';
+  }
+  function hide() { clearTimeout(hideT); untitle(); shownFor = null; if (tip) tip.hidden = true; }
+  addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
+    lastType = 'mouse';
+    // nothing while a button is held or the days move (a drag): the hit test forces a layout each frame
+    if (e.buttons || (typeof weekMoving === 'function' && weekMoving())) { if (shownFor) hide(); return; }
+    pt = [e.clientX, e.clientY];
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; const h = hit(pt[0], pt[1], false); if (h) show(h); else if (shownFor) hide(); });
+  }, { capture: true, passive: true });   // (capture: the week's drag code stops some moves on their way up)
+  addEventListener('pointerdown', e => { lastType = e.pointerType || 'mouse'; if (lastType === 'mouse' && shownFor) hide(); }, true);
+  document.documentElement.addEventListener('mouseleave', () => { if (shownFor) hide(); });
+  addEventListener('scroll', () => { if (shownFor) hide(); }, { capture: true, passive: true });
+  addEventListener('resize', () => { if (shownFor) hide(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && shownFor) hide(); });
+  // a tap on a mark shows its tip for a few seconds (and isn't also a tap on the block under it)
+  document.addEventListener('click', e => {
+    if (lastType === 'mouse' || e.defaultPrevented) return;
+    const h = hit(e.clientX, e.clientY, true);
+    if (!h) { if (shownFor) hide(); return; }
+    show(h);
+    clearTimeout(hideT);
+    hideT = setTimeout(hide, 2500);
+    if (!h.pass) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  const api = { add(d) { (Array.isArray(d) ? d : [d]).forEach(x => { if (Array.isArray(x)) api.add(x); else if (x && x.sel) defs.push(x); }); } };
+  api.add([
+    { sel: '.calendar-head-cell-today', pseudo: '::after', text: 'Today' },
+    { sel: '.mini-cal-day-today', pseudo: '::after', text: 'Today' },
+    { sel: '.holiday-chip', text: n => 'Federal holiday: ' + (n.getAttribute('aria-label') || ''), pass: true },
+  ]);
+  const queued = Array.isArray(window.tkStampTipQueue) ? window.tkStampTipQueue : [];
+  window.tkStampTips = api;
+  window.tkStampTipQueue = { push: d => api.add(d) };
+  api.add(queued);
+})();
+
 // Reposition the pause notice when the viewport changes (column widths and the
 // full-bleed borders shift), so it stays centered over the visible pause days.
 (function setupPauseNoticeReflow() {
@@ -2752,4 +3012,4 @@ function updateWeekNav(days) {
 
 loadAndRender();
 setInterval(loadAndRender, REFRESH_INTERVAL_MS);
-</script>
+</script>
