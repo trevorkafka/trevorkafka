@@ -985,13 +985,12 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	.portal-tz-acct::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--color4); }
 	.portal-tz-acct > i { opacity: 0.75; text-align: center; }
 	.portal-tz-acct > span { opacity: 0.85; }
-	/* with the time zone line inside it (one note): the line's clock in the icon column,
-	   its words and then the note's in the text column */
-	.portal-tz-acct { row-gap: 2px; }
-	.portal-tz-acct > .subtitle { display: contents; font: inherit; color: inherit; }
-	.portal-tz-acct > .subtitle > i, .portal-tz-acct > .subtitle > svg { opacity: 0.75; color: inherit; justify-self: center; }
-	.portal-tz-acct > .subtitle > span { opacity: 0.85; }
-	.portal-tz-acct > .portal-tz-acct-text { grid-column: 2; }
+	/* shown, it runs on from the time zone line's words, in the same plain paragraph (no box) */
+	.subtitle > .tz-para { display: block; min-width: 0; }
+	.tz-para > .portal-tz-acct { display: inline; position: static; overflow: visible; margin: 0 0 0 0.25em; padding: 0; border-radius: 0; background: none; font: inherit; color: inherit; }
+	.tz-para > .portal-tz-acct::before { content: none; }
+	.tz-para > .portal-tz-acct > span { opacity: 1; }
+	.tz-para > .portal-tz-acct[hidden] { display: none; }
 	/* two columns, the dates running down the first column, then the second (rows set inline) */
 	.bk-repeat-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: 2px 12px; max-height: 180px; overflow-y: auto; margin-top: 4px; }
 	.bk-repeat-list label.is-off { opacity: 0.45; cursor: default; }
@@ -4357,8 +4356,8 @@ function renderAcctTz() {
 	const gear = '<button type="button" class="wl-link" id="portal-tz-settings">Settings</button>';
 	if (!t) { t = document.createElement('span'); t.className = 'portal-tz-acct-text'; box.appendChild(t); }
 	t.innerHTML = window.TK_ZONE
-		? 'That\'s your TutorBird account\'s zone. This device uses ' + esc(tzLabel(here)) + '. To show times in the device\'s zone, change Time zone in ' + gear + '.'
-		: 'That\'s this device\'s zone. Your TutorBird account uses ' + esc(tzLabel(acct)) + ', so reminder emails use that zone. To show times in that zone here, change Time zone in ' + gear + '. To change the account\'s zone, <a href="login.html#tutorbird">log in to TutorBird</a>.';
+		? 'This device uses ' + esc(tzLabel(here)) + '. To show times in the device\'s zone, change Time zone in ' + gear + '.'
+		: 'Your TutorBird account uses ' + esc(tzLabel(acct)) + ', so reminder emails use that zone. To show times in that zone here, change Time zone in ' + gear + '. To change the account\'s zone, <a href="login.html#tutorbird">log in to TutorBird</a>.';
 	try { placeNotes(); } catch (e) {}
 }
 document.addEventListener('click', e => { if (e.target.closest('#portal-tz-settings')) openSettings(); });
@@ -4567,9 +4566,15 @@ function placeNotes() {
 	const tz = document.querySelector('.portal-tz'), acct = document.getElementById('portal-tz-acct');
 	// the view's time zone line (in Week the calendar's own, under its key)
 	const line = portalView === 'week' && tzLine ? tzLine : tz;
-	// a line inside the account's zone note that shouldn't be (other view, note hidden) comes back out first
-	[tzLine, tz].forEach(l => { if (l && acct && l.parentElement === acct && (l !== line || acct.hidden)) acct.before(l); });
-	const out = l => l && acct && l.parentElement === acct ? acct : l;
+	// the account's zone note runs on from the line's words (a .tz-para wrapper round both);
+	// a line that shouldn't have it (other view, note hidden) is unwrapped first
+	[tzLine, tz].forEach(l => {
+		const para = l && l.querySelector(':scope > .tz-para');
+		if (!para || (l === line && acct && !acct.hidden)) return;
+		if (acct && acct.parentElement === para) l.after(acct);
+		para.before(...para.childNodes); para.remove();
+	});
+	const out = l => l;
 	// in Week: the waitlist and lessons taken, then the time zone line and the calendar's other notes
 	const first = tzLine ? out(tzLine) : document.querySelector('#portal-week .cal-container > .subtitle');
 	if (home && first && home.nextElementSibling !== first) first.before(home);
@@ -4577,10 +4582,14 @@ function placeNotes() {
 	const sec = document.getElementById('portal-table-section');
 	const tail = [stats, wl, document.getElementById('portal-book-cta'), document.getElementById('portal-month')].find(e => e && sec && e.parentElement === sec);
 	if (tail && tz && tail.nextElementSibling !== out(tz)) tail.after(out(tz));
-	// the account's time zone note: right under the time zone line in all three views,
-	// and when it's shown the two are one note (the line inside it, first)
-	if (acct && line && out(line) !== acct && line.nextElementSibling !== acct) line.after(acct);
-	if (acct && line && !acct.hidden && line.parentElement !== acct) acct.prepend(line);
+	// the account's time zone note: with the view's time zone line; shown, in the same paragraph
+	if (acct && line && acct.hidden && line.nextElementSibling !== acct) line.after(acct);
+	if (acct && line && !acct.hidden) {
+		let para = line.querySelector(':scope > .tz-para');
+		const txt = line.querySelector(':scope > span:not(.tz-para)');
+		if (!para && txt) { para = document.createElement('span'); para.className = 'tz-para'; txt.before(para); para.appendChild(txt); }
+		if (para && acct.parentElement !== para) para.appendChild(acct);
+	}
 }
 // over the week the controls sit in the calendar's wider box: padded in to the page's column,
 // so the switch and the gear are the same width and place in all three views

@@ -2094,7 +2094,7 @@ function renderPauseNotice(root, days) {
         const go = document.createElement('button');
         go.type = 'button';
         go.className = 'pause-next-link';
-        go.innerHTML = `Next available ${escapeHTML(new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).format(addDays(today0, next)))} <i class="fa-solid fa-arrow-right"></i>`;
+        go.innerHTML = `Next available ${escapeHTML(new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).format(addDays(today0, next)))}<i class="fa-solid fa-arrow-right"></i>`;
         go.addEventListener('click', e => {
           e.stopPropagation();
           // whole weeks from where the week is now, as the pager steps
