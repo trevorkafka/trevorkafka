@@ -1695,6 +1695,14 @@ const LinkedSource = (() => {
 // With ?sample the changes are made-up and stay in this page.
 // =====================================================================
 const BOOK_LENGTHS = [45, 60, 75, 90, 105, 120];
+// plus a family's own agreed length, when the server sends one (family[].custom,
+// e.g. 50: from the student's TutorBird lesson length), kept in order among them
+const BOOK_BASE = BOOK_LENGTHS.slice();
+function syncBookLengths() {
+	if (typeof Booking === 'undefined') return;
+	const extra = Booking.family().map(x => +x.custom).filter(m => m > 0 && !BOOK_BASE.includes(m));
+	BOOK_LENGTHS.splice(0, BOOK_LENGTHS.length, ...[...new Set(BOOK_BASE.concat(extra))].sort((a, b) => a - b));
+}
 const CHANGE_NOTICE_MS = 24 * 3600e3;
 // The lesson length, picked above the week calendar (mouse screens) or in the
 // Book popup (Booking.pref: the one wanted; Booking.length: the one for the time
@@ -1703,6 +1711,7 @@ const CHANGE_NOTICE_MS = 24 * 3600e3;
 // LESSON_MINUTES[lessonIdx]. The hover preview shows the length wanted, cut to
 // what fits the opening (previewMinutes, read by the snippet).
 function setBookLength(m) {
+	syncBookLengths();
 	if (!BOOK_LENGTHS.includes(m)) m = 60;
 	Booking.length = Booking.pref = m;
 	const val = document.getElementById('bk-pick-val'); if (val) val.textContent = m + ' min';
@@ -1751,6 +1760,7 @@ function pickBookLength(m) {
 // length from TutorBird, else 60
 function bookLengthDefault(quiet) {
 	if (typeof Booking === 'undefined' || Booking.picked) return;
+	syncBookLengths();
 	const saved = lenStore()[lenKey()];
 	if (BOOK_LENGTHS.includes(saved)) return setBookLength(saved);
 	const st = Booking.family().find(x => BOOK_LENGTHS.includes(x.len));
@@ -2381,7 +2391,7 @@ function bkError(d, res) {
 // shorter lesson (45 min or more) that fits the open time there, the same start with
 // an earlier end first, else the start nearest the time that still overlaps it (adj: true).
 function bkRepeatStarts(start, minutes) {
-	const out = [], last = Date.now() + 90 * 864e5, need = minutes / 15, MIN = BOOK_LENGTHS[0] / 15;
+	const out = [], last = Date.now() + 90 * 864e5, need = Math.ceil(minutes / 15), MIN = BOOK_LENGTHS[0] / 15;
 	for (let k = 1; ; k++) {
 		const s = new Date(start); s.setDate(start.getDate() + 7 * k);
 		if (s.getTime() > last) break;
@@ -2832,7 +2842,7 @@ function bookFromBlock(block, e) {
 	const fits = BOOK_LENGTHS.filter(m => m <= runLen * 15);
 	if (!fits.length) return;
 	Booking.length = fits.filter(m => m <= Booking.pref).pop() || fits[0];
-	const need = Booking.length / 15;
+	const need = Math.ceil(Booking.length / 15);   // a 50-min lesson takes 4 quarter hours
 	at = Math.max(0, Math.min(at, runLen - need));
 	const start = new Date(day); start.setHours(0, (runStart + at) * 15, 0, 0);
 	const from = new Date(day); from.setHours(0, runStart * 15, 0, 0);
@@ -2976,7 +2986,7 @@ const TapBook = (() => {
 		if (!fits.length) return false;
 		const minutes = fits.filter(m => m <= Booking.pref).pop() || fits[0], need = minutes / 15;
 		const tapped = (clientY - block.getBoundingClientRect().top) / SLOT_PX;
-		const at = Math.max(0, Math.min(runLen - need, Math.round(tapped - need / 2)));
+		const at = Math.max(0, Math.min(runLen - Math.ceil(need), Math.round(tapped - need / 2)));
 		const from = new Date(day); from.setHours(0, runStart * 15, 0, 0);
 		const start = new Date(from.getTime() + at * 15 * 60000), end = new Date(start.getTime() + minutes * 60000);
 		const run = { from, to: new Date(from.getTime() + runLen * 15 * 60000) };
