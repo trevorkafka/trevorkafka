@@ -203,6 +203,7 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	.pt-next { background: var(--button-bg); color: var(--button-text); }
 	.pt-next::before { border-right-color: var(--button-bg); }
 	.pt-edit { background: #1f7a70; color: #fff; }
+	.pt-edit i, .pt-edit svg { font-size: 0.85em; margin-right: 5px; }
 	.pt-edit::before { border-right-color: #1f7a70; }
 	.portal-table-frame { width: fit-content; max-width: 100%; margin: 0 auto; border-radius: 10px; overflow: auto; border: solid 1px var(--surface-border); }
 	.portal-table { border-collapse: collapse; }
@@ -210,13 +211,20 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	.portal-table th { padding: 12px 20px; text-align: left; background-color: var(--color1); color: var(--color3); white-space: nowrap; }
 	.portal-table td { padding: 10px 20px; color: var(--color1); white-space: nowrap; }
 	.portal-table tbody tr.is-alt { background-color: var(--color4light); }
+	/* the stripes counted over the rows on show only (the collapsed ones in between don't count) */
+	@supports selector(:nth-child(2n of .x)) {
+		.portal-table tbody tr.is-alt { background-color: transparent; }
+		.portal-table tbody tr:nth-child(even of :not(.is-hidden, [hidden])) { background-color: var(--color4light); }
+	}
 	.portal-table tbody tr.is-hidden { visibility: collapse; }
 	.portal-table tr.is-next td { font-weight: bold; }
 	/* more upcoming lessons hidden below "Show all": the last rows fade out */
-	.portal-table-frame.is-clipped {
-		-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 110px), transparent);
-		mask-image: linear-gradient(to bottom, #000 calc(100% - 110px), transparent);
-		box-shadow: none; border-bottom-color: transparent; margin-bottom: 0;
+	/* (a fade to the page's colour laid over the last rows, their shadow included, so the
+	   table keeps its shadow; a mask would cut the shadow off) */
+	.portal-table-frame.is-clipped { border-bottom-color: transparent; margin-bottom: 0; }
+	.portal-table-wrap:has(> .portal-table-frame.is-clipped)::after {
+		content: ''; position: absolute; left: -14px; right: -14px; bottom: -14px; height: 124px; pointer-events: none;
+		background: linear-gradient(to bottom, color-mix(in srgb, var(--color3) 0%, transparent), var(--color3) calc(100% - 14px));
 	}
 	.portal-table-links { text-align: center; }
 	.portal-past-toggle {
@@ -309,6 +317,22 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	.portal-month-dow { border: 0 solid var(--cal-border, #d9c9a6); border-width: 1px 0 0 1px; background: var(--cal-surface, transparent); }
 	.portal-month-dow:nth-child(2) { border-top-left-radius: 12px; }
 	.portal-month-dow:last-child { border-right-width: 1px; border-top-right-radius: 12px; }
+	/* Settings > Month view > Separate months: each month its own grid, under its name
+	   (no gutter, no boundary lines; the other months' days left empty) */
+	.portal-month.is-sep .portal-month-dows, .portal-month.is-sep .portal-month-gutter { display: none; }
+	.portal-month.is-sep .portal-month-grid { grid-template-columns: repeat(7, var(--pm-col, auto)); }
+	.portal-month.is-sep.is-narrow .portal-month-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+	.pm-sep-dows { display: contents; }
+	.pm-sep-dows .portal-month-dow:nth-child(2) { border-top-left-radius: 0; }
+	.pm-sep-dows .portal-month-dow:first-child { border-top-left-radius: 12px; }
+	.pm-sep-title {
+		grid-column: 1 / -1; padding: 1.4em 0 0.35em; text-align: center;
+		font-family: Freeman, sans-serif; font-size: 16px; text-transform: uppercase; letter-spacing: 0.04em; line-height: 1.2; color: #000;
+	}
+	.pm-sep-title:first-child { padding-top: 0; }
+	:root[data-theme="dark"] .pm-sep-title { color: #fff; }
+	@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pm-sep-title { color: #fff; } }
+	.portal-day.pm-out { background: transparent !important; }
 	/* the same green as the open slots in the Book Lessons calendar */
 	/* booked up by others: the same stripes as booked time in the week calendar (and the same key swatch) */
 	.portal-day.is-booked {
@@ -317,10 +341,13 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	}
 	.portal-month-key .k-booked::before {
 		background-color: var(--cal-busy);
-		background-image: repeating-linear-gradient(60deg, transparent, transparent 2px, var(--cal-busy-alt) 2px, var(--cal-busy-alt) 7px);   /* the calendar's own stripes */
+		background-image: repeating-linear-gradient(60deg, transparent, transparent 1.2px, var(--cal-busy-alt) 1.2px, var(--cal-busy-alt) 4px);   /* the calendar's own stripes, scaled down so the small swatch shows two or three */
 	}
 	.portal-month-key .k-booked::before { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--cal-border, #d9c9a6); box-sizing: border-box; }
 	.portal-day.is-free { background-color: var(--cal-available, #98D45F); color: #3C303E; }
+	/* where green meets green, the gridline is the week view's deeper green (--gl-green there) */
+	.portal-day.gl-top { border-top-color: #7fbf4f; }
+	.portal-day.gl-left { border-left-color: #7fbf4f; }
 	/* two lessons on one day stack, and that week's row grows to fit */
 	.portal-day-pills { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 3px 0; }
 	/* two or more lessons in a day: listed compactly, or (when that would make the
@@ -355,9 +382,11 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	/* today's corner flag sits on top of everything in the day, lesson chips included */
 	.portal-day.is-today::after { content: ''; position: absolute; top: 0; right: 0; width: 0; height: 0; z-index: 3; pointer-events: none; border-left: 8px solid transparent; border-top: 8px solid var(--cal-accent, #d46a53); }
 	/* the week header's pale tint, only on a today with nothing to book or show */
-	.portal-day.is-today:not(.is-free):not(.is-booked):not(.has-lesson) { background: #F3DECC; }
-	:root[data-theme="dark"] .portal-day.is-today:not(.is-free):not(.is-booked):not(.has-lesson) { background: #2E2733; }
-	@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .portal-day.is-today:not(.is-free):not(.is-booked):not(.has-lesson) { background: #2E2733; } }
+	/* today's tint: a little stronger than the week view's header (was #F3DECC / #2E2733) */
+	:root { --pm-today: #ECC9AE; }
+	:root[data-theme="dark"] { --pm-today: #4A3236; }
+	@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pm-today: #4A3236; } }
+	.portal-day.is-today:not(.is-free):not(.is-booked):not(.has-lesson) { background: var(--pm-today); }
 	.portal-pill {
 		display: inline-flex; font-size: 0.85em; line-height: 1.45; border-radius: 4px; overflow: hidden;
 		background: var(--button-bg); color: var(--button-text);
@@ -369,8 +398,7 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	/* the sun's width before Font Awesome swaps in its svg, so chips measure the same either way */
 	i.tk-sun { display: inline-block; width: 1em; }
 	/* yellow on the calendar's lesson chips and blocks (and a deeper gold in the keys, on the light page) */
-	.portal-pill .tk-sun, .portal-short .tk-sun, .portal-mine .tk-sun { color: #FFD54A; }
-	.tk-sun-key { color: #E0A400; }
+	.portal-pill .tk-sun, .portal-short .tk-sun, .portal-mine .tk-sun, .tk-sun-key { color: inherit; }   /* the text's own colour */
 	/* the keys' "AM lesson" item: the sun in place of a swatch */
 	.portal-month-key .k-am::before { content: none; }
 	.tk-sun-key { font-size: 12px; width: 14px; margin-right: 6px; text-align: center; }
@@ -394,9 +422,7 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	/* the open-day shade, as a small bordered day square */
 	.portal-month-key .k-busy::before { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--cal-border, #d9c9a6); box-sizing: border-box; background: transparent; }
 	/* the corner triangle that marks today's cell, on a small square cell */
-	.portal-month-key .k-today::before { width: 12px; height: 12px; border-radius: 0; box-sizing: border-box; background: linear-gradient(225deg, var(--cal-accent, #d46a53) 0 6px, #F3DECC 6px); }
-	:root[data-theme="dark"] .portal-month-key .k-today::before { background: linear-gradient(225deg, var(--cal-accent, #d46a53) 0 6px, #2E2733 6px); }
-	@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .portal-month-key .k-today::before { background: linear-gradient(225deg, var(--cal-accent, #d46a53) 0 6px, #2E2733 6px); } }
+	.portal-month-key .k-today::before { width: 12px; height: 12px; border-radius: 0; box-sizing: border-box; background: linear-gradient(225deg, var(--cal-accent, #d46a53) 0 6px, var(--pm-today) 6px); }
 	.portal-month-key .k-hol::before { content: none; }
 	.portal-month-key .kid-key-row::before, .portal-month-key .kid-key::before { content: none; }
 	/* the week key's Today: the today corner, as on the week's header */
@@ -517,6 +543,8 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .portal-table { --row-hover: color-mix(in srgb, var(--color4) 16%, var(--color3)); } }
 	.portal-table tr.is-goto:hover td { box-shadow: inset 0 0 0 999px var(--row-hover); }
 	.portal-day.is-goto:hover { background-image: linear-gradient(var(--tint-2), var(--tint-2)); }
+	/* a booked-by-others day keeps its stripes under a light hover tint (the tint alone replaced them with a dark solid fill) */
+	.portal-day.is-booked.is-goto:hover { background-image: linear-gradient(color-mix(in srgb, var(--tint-2) 50%, transparent), color-mix(in srgb, var(--tint-2) 50%, transparent)), repeating-linear-gradient(60deg, transparent, transparent 2px, var(--cal-busy-alt) 2px, var(--cal-busy-alt) 7px); }
 	/* the picked day, flashed once in the week view when it comes into view */
 	.portal-flash { position: absolute; inset: 0; z-index: 4; pointer-events: none; background: var(--button-bg); opacity: 0; animation: portal-flash 1.1s ease-out; }
 	@keyframes portal-flash { 0% { opacity: 0; } 25% { opacity: 0.45; } 100% { opacity: 0; } }
@@ -656,6 +684,13 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	/* only its dashed outline, so the new time's preview shows through where they overlap (the bar below names the old time) */
 	.portal-mine.is-moving.is-moving { background: transparent; color: transparent; }
 	.portal-mine.is-moving .tk-sun { color: transparent; }
+	/* the popup's time (start and length as picked there), as a dashed outline on the week; it follows
+	   the popup's +/- and length buttons. In Change length it takes the place of the lesson's own outline */
+	.bk-ghost { position: absolute; left: 0; right: 0; z-index: 4; box-sizing: border-box; pointer-events: none; border-radius: 5px; outline: 2px dashed var(--button-bg); outline-offset: 1px; background: color-mix(in srgb, var(--button-bg) 12%, transparent); }
+	.bk-ghost[data-kid] { outline-color: var(--kid); background: color-mix(in srgb, var(--kid) 14%, transparent); }
+	body.bk-ghost-len .portal-mine.is-moving { outline-color: transparent !important; }
+	/* the hover preview stays where the click was; the outline above shows the popup's time instead */
+	body.bk-ghosting #root .lesson-preview { visibility: hidden; }
 	/* weekends: the week view's slight accent tint, on the days without green or booked */
 	.portal-day.is-weekend:not(.is-free):not(.is-booked):not(.is-today), .portal-month-dow.is-weekend { background-image: linear-gradient(color-mix(in srgb, var(--cal-accent, #d46a53) 7%, transparent), color-mix(in srgb, var(--cal-accent, #d46a53) 7%, transparent)); }
 	:root[data-theme="dark"] .portal-day.is-weekend:not(.is-free):not(.is-booked):not(.is-today), :root[data-theme="dark"] .portal-month-dow.is-weekend { background-image: linear-gradient(color-mix(in srgb, var(--cal-accent, #d46a53) 12%, transparent), color-mix(in srgb, var(--cal-accent, #d46a53) 12%, transparent)); }
@@ -720,7 +755,7 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 			background: var(--kid-shape, var(--kid, #6B6B6B)) center / contain no-repeat; box-shadow: none;
 			filter: drop-shadow(0 0 .75px var(--color3)) drop-shadow(0 0 .75px var(--color3)) drop-shadow(0 0 .5px var(--color3));
 		}
-		:root .kid-dot { min-width: 0; width: 13px; height: 13px; padding: 0; border-radius: 0; font-size: 0; color: transparent; background: var(--kid-shape, var(--kid, #6B6B6B)) center / contain no-repeat; box-shadow: none; }
+		:root .kid-dot { min-width: 0; width: 1.05em; height: 1.05em; padding: 0; border-radius: 0; font-size: inherit; overflow: hidden; color: transparent; background: var(--kid-shape, var(--kid, #6B6B6B)) center / contain no-repeat; box-shadow: none; }
 		:root .portal-table .kid-dot { margin-right: 6px; }
 		:root .portal-mine[data-kid] { padding-left: 0; }
 		:root .portal-wait[data-kid] { padding: 6px 1px 0; }
@@ -728,14 +763,16 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	/* a wide screen with a mouse: the shapes a little larger */
 	@media (min-width: 701px) and (pointer: fine) {
 		:root .portal-mine[data-kid]::before, :root .portal-pill[data-kid]::before, :root .portal-short[data-kid]::before, :root .portal-wait[data-kid]::before { top: -8px; left: -8px; width: 16px; height: 16px; }
-		:root .kid-dot { width: 15px; height: 15px; }
+		:root .kid-dot { width: 1.05em; height: 1.05em; }   /* the same size beside its name everywhere: a little over the text's size */
 	}
 	.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 	.kid-dot { position: static; display: inline-flex; flex: none; vertical-align: middle; min-width: 22px; height: 22px; border-radius: 11px; font-size: 11px; }
 	.portal-table .kid-dot { margin-right: 8px; }
 	.portal-month-key .kid-dot, .legend-keys .kid-dot { margin-right: 6px; }
 	.portal-month-key .k-kid, .legend-keys .tk-key-kid { display: inline-flex; align-items: center; }
-	.portal-month-key .k-kid::before, .portal-month-key .kid-dot::before { content: none; }
+	.portal-month-key .kid-dot::before { content: none; }
+	.portal-month-key .k-kid::before { background: var(--kid); border-radius: 2px; }
+	.legend-keys .legend-swatch.kid-sw { border-radius: 2px; border: none; }
 	/* the narrowest month chips (dots): a smaller badge */
 	.portal-month.is-narrow .has-att::after { top: -6px; right: -6px; width: 13px; height: 13px; font-size: 8px; box-shadow: 0 0 0 1.5px var(--color3); }
 	/* the same badge, in place, in the list and the keys */
@@ -800,6 +837,8 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	/* the beta note at the top */
 	.portal-beta { margin: 0 0 0.6em; }
 	.fb-panel .fb-beta { margin: 0 0 12px; font-size: 0.9em; line-height: 1.4; }   /* the same text and gap as the line under it (.bk-intro) */
+	/* the thank-you screen: just the thanks, no beta line */
+	.fb-panel:has(#fb-thanks:not([hidden])) .fb-beta { display: none; }
 	.ls-beta { background: #d9e6f5; color: #1f5a96; font-family: Arial, sans-serif; font-size: 78%; font-weight: bold; letter-spacing: 0.05em; padding: 1px 7px; border-radius: 999px; vertical-align: middle; margin-right: 6px; white-space: nowrap; }
 	:root[data-theme="dark"] .ls-beta { background: #1f3550; color: #9cc6f2; }
 	@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ls-beta { background: #1f3550; color: #9cc6f2; } }
@@ -946,6 +985,13 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	.portal-tz-acct::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--color4); }
 	.portal-tz-acct > i { opacity: 0.75; text-align: center; }
 	.portal-tz-acct > span { opacity: 0.85; }
+	/* with the time zone line inside it (one note): the line's clock in the icon column,
+	   its words and then the note's in the text column */
+	.portal-tz-acct { row-gap: 2px; }
+	.portal-tz-acct > .subtitle { display: contents; font: inherit; color: inherit; }
+	.portal-tz-acct > .subtitle > i, .portal-tz-acct > .subtitle > svg { opacity: 0.75; color: inherit; justify-self: center; }
+	.portal-tz-acct > .subtitle > span { opacity: 0.85; }
+	.portal-tz-acct > .portal-tz-acct-text { grid-column: 2; }
 	/* two columns, the dates running down the first column, then the second (rows set inline) */
 	.bk-repeat-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: 2px 12px; max-height: 180px; overflow-y: auto; margin-top: 4px; }
 	.bk-repeat-list label.is-off { opacity: 0.45; cursor: default; }
@@ -1004,6 +1050,14 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	.bk-lengths { display: flex; flex-wrap: wrap; gap: 6px; }
 	.bk-students button { display: inline-flex; align-items: center; gap: 7px; text-align: left; }
 	.bk-students .kid-dot { margin: 0; }
+	/* the picked student's button in their own colour, their square in the button's text colour
+	   (so it still shows on it) */
+	.bk-students button[aria-checked="true"][style*="--kid"] { background: var(--kid); border-color: var(--kid); }
+	.bk-lengths .st-stu { display: inline-flex; align-items: center; gap: 7px; }
+	.bk-lengths .st-stu .kid-dot { margin: 0; }
+	.bk-lengths .st-stu[aria-checked="true"] { background: var(--kid); border-color: var(--kid); }
+	:root .bk-lengths .st-stu[aria-checked="true"] .kid-dot,
+	:root .bk-students button[aria-checked="true"] .kid-dot { background: linear-gradient(var(--button-text), var(--button-text)) center / 83% 83% no-repeat; }
 	.bk-lengths button { font: inherit; min-width: 48px; padding: 6px 8px; cursor: pointer; border-radius: 6px; border: 1px solid var(--color4); background: transparent; color: var(--color1); }
 	.bk-lengths button[aria-checked="true"] { background: var(--button-bg); border-color: var(--button-bg); color: var(--button-text); }
 	/* the same length buttons inside the Book / Move popup; lengths that don't fit the open time are greyed */
@@ -1105,6 +1159,15 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	#portal-week .portal-viewbar > .legend .legend-keys { flex-wrap: wrap; justify-content: flex-start; gap: 6px 18px; }
 	.portal-viewbar:has(> .legend) > .portal-next { flex: 0 1 auto; margin: 0; }
 	@media (max-width: 600px) { #portal-week .portal-viewbar > .legend { order: 2; flex-basis: 100%; } }   /* on a phone: under the switch */
+	/* in Month too: the month's key at the row's left, over the calendar */
+	.portal-viewbar > .portal-month-head { flex: 1 1 20em; min-width: 0; margin: 0 auto 0 0; contain: none; }
+	.portal-viewbar > .portal-month-head .portal-month-key { justify-content: flex-start; gap: 6px 18px; }
+	.portal-viewbar:has(> .portal-month-head) > .portal-next { flex: 0 1 auto; margin: 0; }
+	@media (max-width: 600px) { .portal-viewbar > .portal-month-head { order: 2; flex-basis: 100%; } }
+	/* List: its key there too (placeListKey) */
+	.portal-viewbar > .portal-list-key { flex: 1 1 20em; min-width: 0; margin: 0 auto 0 0; justify-content: flex-start; gap: 6px 18px; }
+	.portal-viewbar:has(> .portal-list-key) > .portal-next { flex: 0 1 auto; margin: 0; }
+	@media (max-width: 600px) { .portal-viewbar > .portal-list-key { order: 2; flex-basis: 100%; } }
 	#portal-week .legend { justify-content: center; }   /* the snippet's Book button isn't on this page: the key alone, centred */
 	#portal-week .legend-keys { flex-wrap: wrap; justify-content: center; gap: 6px 18px; }
 	/* each key's mark centred on its words' line (the marks came from three ways of lining up) */
@@ -1138,6 +1201,24 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	   line of the time tall, the dot in its middle */
 	.wl-dot { flex: none; display: flex; align-items: center; height: 1lh; font-weight: bold; }
 	.wl-item .kid-dot { position: static; flex: none; margin: 0; }
+	.wl-dot { gap: 6px; }
+	/* a family of several: each student's lessons in their own colour (the first student's is
+	   the usual terracotta), and no stamps on the calendars' lessons */
+	.portal-mine[data-kid]:not(.is-moving), .portal-pill[data-kid], .portal-short[data-kid] { background: var(--kid); }
+	:root .portal-mine[data-kid]::before, :root .portal-pill[data-kid]::before, :root .portal-short[data-kid]::before, :root .portal-wait[data-kid]::before { display: none !important; }
+	:root .portal-mine[data-kid], :root .portal-wait[data-kid] { padding-left: 0; }
+	.portal-wait[data-kid] { border-color: var(--kid); color: var(--kid); background: color-mix(in srgb, var(--kid) 9%, var(--color3)); padding-top: 2px; }
+	.portal-mine.is-moving[data-kid] { outline-color: var(--kid); }
+	/* side by side, the time and the length are one group centred in the block (equal space at
+	   both ends), not each centred in its own half (a short time, "17:15", sat off to the left) */
+	.portal-mine:not(.is-col) { justify-content: center; justify-content: safe center; column-gap: 0.5em; }
+	.portal-mine:not(.is-col) > span { flex: 0 1 auto !important; padding: 0 !important; }
+	/* the month's chips the same: time and "(60)" one centred group with the same gap, whether
+	   the chip fills its day or shares it */
+	/* (the halves don't shrink: a chip too narrow for both then overflows, which the fit checks see
+	   and stack it or collapse the day, rather than clipping the text at both ends) */
+	.portal-month:not(.pill-stack) .portal-pill { justify-content: center; justify-content: safe center; column-gap: 0.5em; }
+	.portal-month:not(.pill-stack) .portal-pill > span { flex: 0 0 auto !important; padding: 0 !important; }
 	.wl-main { flex: 1 1 auto; min-width: 0; }
 	.wl-when { font-weight: bold; }
 	.wl-rank { font-size: 0.88em; }
@@ -1741,7 +1822,11 @@ function lenKey() {
 // the student booked (or waitlisted) last, per family: the Student lists start on them next
 // time. View as and the samples keep their own (and only in this browser).
 function lastStudentKey() { return (LinkedSource.viewing() ? 'viewas:' + (LinkedSource.viewAsId() || '') + ':' : '') + lenKey(); }
+// (the Settings' "Default student for bookings", when picked, comes first)
+function defaultStudent() { try { const o = JSON.parse(localStorage.getItem('tk-default-student') || '{}') || {}; return o[lastStudentKey()] || ''; } catch (e) { return ''; } }
+function setDefaultStudent(id) { try { const o = JSON.parse(localStorage.getItem('tk-default-student') || '{}') || {}; if (id) o[lastStudentKey()] = id; else delete o[lastStudentKey()]; localStorage.setItem('tk-default-student', JSON.stringify(o)); } catch (e) {} }
 function lastStudent(fam) {
+	const def = defaultStudent(); if (def && fam.some(s => s.id === def)) return def;
 	try { const o = JSON.parse(localStorage.getItem('tk-last-student') || '{}'), id = o && o[lastStudentKey()]; return fam.some(s => s.id === id) ? id : ''; } catch (e) { return ''; }
 }
 function saveLastStudent(id) {
@@ -2067,7 +2152,7 @@ function renderWaitlist() {
 			: 'No open time that works? Add the times you could do, and I\'ll be in touch if a lesson time opens up during one of them.') + '</p>'
 		+ (ws.length ? '<ul class="wl-list">' + ws.map(w => {
 			const k = kidOf(w);   // a parent's view of a family of several only
-			return '<li class="wl-item">' + (k ? '<span class="wl-dot">' + kidDot(k) + '</span><span class="sr-only">' + esc(k.name) + ', </span>' : '')
+			return '<li class="wl-item">' + (k ? '<span class="wl-dot">' + kidDot(k) + '<span class="wl-who">' + esc(k.first) + '</span></span>' : '')
 				+ '<div class="wl-main"><div class="wl-when">' + esc(waitWhen(w)) + '</div>'
 				+ (waitPlaceHTML(w) ? '<div class="wl-rank">' + waitPlaceHTML(w) + '</div>' : '')
 				+ (w.note ? '<div class="wl-note">' + esc(w.note) + '</div>' : '') + '</div>'
@@ -2358,6 +2443,34 @@ function bkDeadline(start) {
 	return fmtRowDate.format(t) + ', ' + fmtTime.format(t);
 }
 
+// The popup's time on the week calendar: a dashed outline in its day's column, redrawn each time
+// the popup is (a new start or length) and whenever the week is; gone when the popup closes.
+function bkGhostPaint() {
+	document.querySelectorAll('#root .bk-ghost').forEach(x => x.remove());
+	const g = typeof Booking !== 'undefined' && Booking.ghost;
+	document.body.classList.toggle('bk-ghosting', !!g);
+	document.body.classList.toggle('bk-ghost-len', !!(g && g.len));
+	const root = document.getElementById('root');
+	if (!g || !root || !Portal.weekDays) return;
+	const day = new Date(g.start); day.setHours(0, 0, 0, 0);
+	const di = Portal.weekDays.findIndex(x => x.getTime() === day.getTime());
+	const any = root.querySelector('.calendar-body .calendar-week-day');
+	if (di < 0 || !any) return;
+	const track = [...root.querySelectorAll('.calendar-body .calendar-week-day')].map(c => c.parentElement).find(p => !p.classList.contains('calendar-days-old'));
+	const col = track && track.querySelectorAll(':scope > .calendar-week-day')[di];
+	if (!col) return;
+	const [c0, c1] = (root.dataset.containers || '0,48').split(',').map(Number), SLOT_PX = 8;
+	const sMin = g.start.getHours() * 60 + g.start.getMinutes();
+	const top = (sMin / 15 - c0 * 2) * SLOT_PX, bottom = Math.min(((sMin + g.minutes) / 15 - c0 * 2) * SLOT_PX, (c1 - c0) * 2 * SLOT_PX);
+	if (bottom <= 0 || top >= bottom) return;
+	const o = document.createElement('div');
+	o.className = 'bk-ghost';
+	const k = g.lesson && typeof kidOf === 'function' && kidOf(g.lesson);
+	if (k) { o.dataset.kid = k.ini; o.style.setProperty('--kid', k.color); }
+	o.style.top = Math.max(0, top) + 'px';
+	o.style.height = (bottom - Math.max(0, top)) + 'px';
+	col.appendChild(o);
+}
 // ---- the dialog ----
 function bkDialog(html) {
 	const d = document.getElementById('bk-dialog');
@@ -2372,7 +2485,7 @@ function bkClose() {
 	const d = document.getElementById('bk-dialog');
 	d.hidden = true; d.innerHTML = '';
 	document.body.classList.remove('bk-open');
-	if (typeof Booking !== 'undefined') Booking.lenOpen = false;
+	if (typeof Booking !== 'undefined') { Booking.lenOpen = false; Booking.ghost = null; bkGhostPaint(); }
 }
 function bkBusy(d, on, label) {
 	d.querySelectorAll('button').forEach(b => { b.disabled = on; });
@@ -2556,7 +2669,7 @@ function openBookDialog(start, maxMinutes, run) {
 		// several students: a button for each, with their dot (a select's options can't show it);
 		// the choice is kept in #bk-student, as a select's value would be
 		: family.length > 1 ? '<div class="bk-field"><span id="bk-student-lbl">Student</span><input type="hidden" id="bk-student" value="' + esc(preStudent || family[0].id) + '"><div class="bk-lengths bk-students" role="radiogroup" aria-labelledby="bk-student-lbl">'
-			+ family.map(s => { const k = familyKids().find(x => x.id === s.id); return '<button type="button" role="radio" data-dstu="' + esc(s.id) + '" aria-checked="' + (s.id === (preStudent || family[0].id)) + '">' + (k ? kidDot(k) : '') + esc(k ? k.first : s.name) + '</button>'; }).join('') + '</div></div>'
+			+ family.map(s => { const k = familyKids().find(x => x.id === s.id); return '<button type="button" role="radio" data-dstu="' + esc(s.id) + '"' + (k ? ' style="--kid:' + k.color + '"' : '') + ' aria-checked="' + (s.id === (preStudent || family[0].id)) + '">' + (k ? kidDot(k) : '') + esc(k ? k.first : s.name) + '</button>'; }).join('') + '</div></div>'
 		: '<p class="bk-who">' + esc(family[0].name) + '</p>';
 	const d = bkDialog(
 		'<h3 id="bk-title">' + (moving ? (sameStart || lenMode ? 'Change lesson length' : 'Reschedule lesson') : 'Book a lesson') + '</h3>'
@@ -2582,6 +2695,9 @@ function openBookDialog(start, maxMinutes, run) {
 		+ (moving ? '' : bkRepeatHTML(start, minutes))
 		+ '<p class="bk-error" role="alert" hidden></p>'
 		+ '<div class="bk-actions"><button type="button" class="bk-primary" data-bk="go"' + (sameStart && minutes === minutesOf(moving) ? ' disabled' : '') + '>' + esc(moving ? (sameStart || lenMode ? lenLabel : minutes !== minutesOf(moving) ? 'Reschedule lesson and change to ' + minutes + ' min' : 'Reschedule lesson') : bkGoLabel(1, minutes, false, start)) + '</button></div>');
+	// the popup's time on the week, following its +/- and length buttons
+	Booking.ghost = { start, minutes, lesson: moving, len: lenMode || sameStart };
+	bkGhostPaint();
 	// "60 minutes · $185" from the student's TutorBird rate, and their package's minutes
 	function curStudent() {
 		const sel = d.querySelector('#bk-student');
@@ -2590,7 +2706,8 @@ function openBookDialog(start, maxMinutes, run) {
 	}
 	function paintPrice() {
 		const st = curStudent();
-		const price = Booking.showPrices() ? bkPrice(st, minutes) : '';
+		// the price only with the "Account balance and lesson prices" setting on
+		const price = Booking.showPrices() && (window.TK_SETTINGS || {}).balance ? bkPrice(st, minutes) : '';
 		// a lesson being moved gives its own minutes back first
 		const pkg = st && st.pkg, left = pkg && pkg.total ? Math.max(0, (pkg.left || 0) + (moving && st && moving.sid === st.id ? minutesOf(moving) : 0)) : 0;
 		const cost = left >= minutes ? 'Fully covered by package (' + (left - minutes) + ' minutes left after it).'
@@ -2638,7 +2755,7 @@ function openBookDialog(start, maxMinutes, run) {
 		const tk = ticked(), n = 1 + tk.length, mixed = tk.some(x => x.minutes && x.minutes !== minutes);
 		goBtn.textContent = bkGoLabel(n, minutes, mixed, start);
 		const note = d.querySelector('.bk-repeat-note');
-		if (note) { note.hidden = n < 2; if (n > 1) note.innerHTML = bkRepeatNote(Booking.showPrices() ? curStudent() : Object.assign({}, curStudent(), { rate: 0 }), minutes, n, [minutes].concat(ticked().map(x => x.minutes || minutes))); }
+		if (note) { note.hidden = n < 2; if (n > 1) note.innerHTML = bkRepeatNote(Booking.showPrices() && (window.TK_SETTINGS || {}).balance ? curStudent() : Object.assign({}, curStudent(), { rate: 0 }), minutes, n, [minutes].concat(ticked().map(x => x.minutes || minutes))); }
 	};
 	d.querySelectorAll('.bk-repeat-list input').forEach(x => x.addEventListener('change', paintGo));
 	const allBtn = d.querySelector('.bk-repeat-all');
@@ -3146,8 +3263,15 @@ function familyKids() {
 	}) : [];
 	// colours: the family's children in an order seeded by their ids, then the palette in order
 	// (so siblings always get the most distinct ones, and keep them between visits)
-	kids.slice().sort((a, b) => kidHash(a.id) - kidHash(b.id) || String(a.id).localeCompare(String(b.id)))
-		.forEach((k, i) => { k.color = KID_COLORS[i % KID_COLORS.length]; k.shape = kidShape(i, k.color); });
+	// the first student keeps the lessons' own terracotta; the rest take the palette in an order
+	// seeded by their ids (browns left out: too near the terracotta), darkened so white text reads
+	// on their lessons (the same 76% as the old stamps)
+	const dark = c => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * 0.76).toString(16).padStart(2, '0')).join('');
+	const pal = KID_COLORS.filter(c => !['#8A5A35', '#B98A63'].includes(c));
+	// (each student's mark beside their name elsewhere: a square in that colour)
+	if (kids.length) { kids[0].color = '#B3462F'; kids[0].shape = kidShape(1, kids[0].color); }
+	kids.slice(1).sort((a, b) => kidHash(a.id) - kidHash(b.id) || String(a.id).localeCompare(String(b.id)))
+		.forEach((k, i) => { k.color = dark(pal[i % pal.length]); k.shape = kidShape(1, k.color); });
 	const stamp = k => (k.letters[0] || '?').toLocaleUpperCase() + k.letters.slice(1, k.n).join('').toLocaleLowerCase();
 	// siblings with the same stamp each take one more letter ("Max", "Mae") until they differ
 	for (let round = 0; round < 6; round++) {
@@ -3167,12 +3291,29 @@ function kidOf(l) {
 // ' data-kid="AT" style="--kid:#…"' for a chip or block, else ''
 function kidAttrs(l) { const k = kidOf(l); return k ? ' data-kid="' + esc(k.ini) + '" style="--kid:' + k.color + ';--kid-shape:' + k.shape + '"' : ''; }
 function rowKid(l) { const k = kidOf(l); return k ? kidDot(k) + '<span class="sr-only">' + esc(k.name) + ', </span>' : ''; }
-// the keys' students: a row of their own above the rest, the names boxed in a border
+// What each mark on the calendars means, in a tooltip (hover, or a tap on a touch screen):
+// students' stamps, attendance badges, today's corner, holiday flags, AM suns. The tooltips
+// themselves are the availability snippet's (setupStampTips); queued until it loads.
+(function () {
+	const first = n => { const k = familyKids().find(x => x.ini === n.dataset.kid); return k ? k.first : ''; };
+	const att = n => n.classList.contains('att-absent') ? 'Absent' : 'Attended';
+	const defs = [
+		{ sel: '.has-att', pseudo: '::after', text: att },
+		{ sel: '.portal-day.is-today', pseudo: '::after', text: 'Today' },
+		{ sel: '.pm-hol', text: n => 'Federal holiday: ' + (n.getAttribute('aria-label') || ''), pass: true },
+		{ sel: '.portal-table .tk-sun, .portal-pill .tk-sun, .portal-short .tk-sun, .portal-mine .tk-sun', text: 'AM lesson' },
+	];
+	if (window.tkStampTips && window.tkStampTips.add) window.tkStampTips.add(defs);
+	else (window.tkStampTipQueue = window.tkStampTipQueue || []).push(defs);
+})();
+// the keys' students: each one's stamp and first name, items like the rest of the key
 function kidKeyRow(cls) {
 	const kids = familyKids();
-	return kids.length ? '<span class="kid-key-row"><span class="kid-key">' + kids.map(k => '<span class="' + cls + '">' + kidDot(k) + esc(k.first) + '</span>').join('') + '</span></span>' : '';
+	// a swatch in the student's lesson colour, like "Booked by you" (which a family of several doesn't show)
+	return kids.map(k => cls === 'k-kid' ? '<span class="k-kid" style="--kid:' + k.color + '">' + esc(k.first) + '</span>'
+		: '<span class="' + cls + '"><span class="legend-swatch kid-sw" style="background:' + k.color + '"></span>' + esc(k.first) + '</span>').join('');
 }
-function kidDot(k) { return '<span class="kid-dot" style="--kid:' + k.color + ';--kid-shape:' + k.shape + '" aria-hidden="true">' + esc(k.ini) + '</span>'; }
+function kidDot(k) { return '<span class="kid-dot" style="--kid:' + k.color + ';--kid-shape:' + k.shape + '" data-name="' + esc(k.first) + '" aria-hidden="true">' + esc(k.ini) + '</span>'; }
 function attDot(st) { return '<span class="att-dot att-' + st + '" aria-hidden="true">' + ATT_MARK[st] + '</span>'; }
 function attClass(l) { return isPast(l) && ATT_LABEL[l.status] ? ' has-att att-' + l.status : ''; }
 // "Past events": the list, the month and the week go back to the family's first lesson
@@ -3347,15 +3488,15 @@ function renderTable() {
 		// above the list, when a morning lesson is on show: what the sun means
 		// the key under the list: AM lessons, and in a family of several each child's stamp
 		const keyItems = ([...shown].some(l => amSun(l.start)) ? ['<span><i class="fa-solid fa-sun tk-sun" aria-hidden="true"></i>AM lesson</span>'] : []);
-		const kidRow = kidKeyRow('k-kid');
-		const amKey = keyItems.length || kidRow ? '<p class="portal-list-key">' + kidRow + keyItems.join('') + '</p>' : '';
-		box.innerHTML = toggle + ahead + '<div class="portal-table-wrap"><div class="portal-table-frame tk-table-frame' + (more && !Portal.showAll ? ' is-clipped' : '') + '"><table class="portal-table"><thead><tr><th>Day</th><th>Date</th><th>Time</th><th>Length</th>' + (lastCol ? '<th></th>' : '') + '</tr></thead><tbody>'
+		// (each child's stamp is in the Student column, by their name, so the key leaves them out)
+		const amKey = keyItems.length ? '<p class="portal-list-key">' + keyItems.join('') + '</p>' : '';
+		box.innerHTML = toggle + ahead + '<div class="portal-table-wrap"><div class="portal-table-frame tk-table-frame' + (more && !Portal.showAll ? ' is-clipped' : '') + '"><table class="portal-table"><thead><tr>' + (familyKids().length ? '<th>Student</th>' : '') + '<th>Day</th><th>Date</th><th>Time</th><th>Length</th>' + (lastCol ? '<th></th>' : '') + '</tr></thead><tbody>'
 			// past lessons get rows only while shown (a collapsed row still widens its
 			// columns, and older ones carry a year), each with its attendance
 			+ pastShown.map(l => {
 				alt = !alt;
 				const att = ATT_LABEL[l.status];
-				return '<tr class="' + [alt ? '' : 'is-alt', 'is-past', att ? 'att-' + l.status : ''].join(' ').trim() + '" data-ts="' + l.start.getTime() + '">' + rowDayDate(l, yearless.has(l) ? fmtRowDate : fmtRowDateYear) + '<td>' + '<span class="lt-time">' + esc(fmtTime.format(l.start)) + '</span>' + amSun(l.start)
+				return '<tr class="' + [alt ? '' : 'is-alt', 'is-past', att ? 'att-' + l.status : ''].join(' ').trim() + '" data-ts="' + l.start.getTime() + '">' + rowDayDate(l, yearless.has(l) ? fmtRowDate : fmtRowDateYear) + '<td>' + '<span class="lt-time">' + esc(rowTime(l.start)) + '</span>' + amSun(l.start)
 					+ '</td><td>' + minutesOf(l) + ' min</td><td class="att-cell">' + (att ? '<span class="att-item">' + attDot(l.status) + att + '</span>' : '') + '</td></tr>';
 			}).join('')
 			+ upcoming.map(l => {
@@ -3365,7 +3506,7 @@ function renderTable() {
 				// the whole row opens the lesson's popup (reschedule, cancel), so a lesson too close
 				// to change still shows its details there; Enter or Space too
 				const open = Booking.enabled() && Booking.canOpen(l);
-				return '<tr class="' + cls + (open ? ' bk-row' : '') + '" data-ts="' + l.start.getTime() + '"' + (open ? ' data-bk-lesson="' + l.start.getTime() + '" tabindex="0" role="button" aria-label="' + esc(fmtRowDate.format(l.start) + ', ' + fmtTime.format(l.start)) + ': reschedule or cancel"' : '') + '>' + rowDayDate(l, yearless.has(l) ? fmtRowDate : fmtRowDateYear) + '<td>' + '<span class="lt-time">' + esc(fmtTime.format(l.start)) + '</span>' + amSun(l.start)
+				return '<tr class="' + cls + (open ? ' bk-row' : '') + '" data-ts="' + l.start.getTime() + '"' + (open ? ' data-bk-lesson="' + l.start.getTime() + '" tabindex="0" role="button" aria-label="' + esc(fmtRowDate.format(l.start) + ', ' + fmtTime.format(l.start)) + ': reschedule or cancel"' : '') + '>' + rowDayDate(l, yearless.has(l) ? fmtRowDate : fmtRowDateYear) + '<td>' + '<span class="lt-time">' + esc(rowTime(l.start)) + '</span>' + amSun(l.start)
 					+ '</td><td>' + minutesOf(l) + ' min</td>' + (lastCol ? '<td></td>' : '') + '</tr>';
 			}).join('') + '</tbody></table></div></div>' + more + amKey;
 	}
@@ -3376,6 +3517,17 @@ function renderTable() {
 	const a = document.getElementById('portal-all-toggle');
 	if (a) a.addEventListener('click', () => { Portal.showAll = !Portal.showAll; renderTable(); });
 	alignSuns(box);
+	placeListKey();
+}
+// List: its key (the AM sun) at the top left of the controls' row, over the list, as the
+// Month and Week keys are; back in the list's box otherwise (hidden with it)
+function placeListKey() {
+	const vb = document.getElementById('portal-viewbar'), box = document.getElementById('portal-table');
+	if (!vb || !box) return;
+	const fresh = box.querySelector('.portal-list-key'), old = vb.querySelector(':scope > .portal-list-key');
+	const sw = vb.querySelector('.portal-vb-view');
+	if (portalView === 'list' && sw) { const k = fresh || old; if (fresh && old) old.remove(); if (k && k.nextElementSibling !== sw) sw.before(k); }
+	else if (old) { if (fresh) old.remove(); else box.appendChild(old); }
 }
 // NEXT beside the upcoming lesson's row and EDIT beside the row under the mouse (or keyboard
 // focus), just outside the table at its right; placed again whenever the table changes size
@@ -3388,6 +3540,7 @@ function placeRowTags(box) {
 	const next = wrap.querySelector('tr.is-next');
 	const mk = (cls, txt) => { const t = document.createElement('span'); t.className = 'pt-tag ' + cls; t.textContent = txt; t.setAttribute('aria-hidden', 'true'); wrap.appendChild(t); return t; };
 	const nt = next ? mk('pt-next', 'Next') : null, et = mk('pt-edit', 'Edit');
+	et.insertAdjacentHTML('afterbegin', '<i class="fa-solid fa-pencil" aria-hidden="true"></i>');   // a pencil before EDIT
 	et.hidden = true;
 	let over = null;
 	const at = (t, tr) => { t.style.top = (tr.offsetTop + (tr.closest('.portal-table-frame') || wrap).offsetTop + tr.offsetHeight / 2) + 'px'; };
@@ -3414,9 +3567,14 @@ addEventListener('resize', () => { if (window.placeRowTagsNow) placeRowTagsNow()
 function rowDayDate(l, fmt) {
 	const parts = fmt.formatToParts(l.start);
 	const day = parts.filter(p => p.type === 'weekday').map(p => p.value).join('');
-	const rest = parts.filter(p => p.type !== 'weekday').map(p => p.value).join('').replace(/^[\s,.\-]+|[\s,.\-]+$/g, '');
-	return '<td>' + rowKid(l) + esc(day) + '</td><td>' + esc(rest) + '</td>';
+	// (the day with a leading zero, "Dec 08", so the dates line up)
+	const rest = parts.filter(p => p.type !== 'weekday').map(p => p.type === 'day' ? p.value.padStart(2, '0') : p.value).join('').replace(/^[\s,.\-]+|[\s,.\-]+$/g, '');
+	// in a family of several, a Student column first: the child's stamp just before their name
+	const kids = familyKids(), k = kids.length ? kidOf(l) : null;
+	return (kids.length ? '<td class="pt-student">' + (k ? kidDot(k) + esc(k.first) : '') + '</td>' : '') + '<td>' + esc(day) + '</td><td>' + esc(rest) + '</td>';
 }
+// the list's times with a leading zero on the hour ("04:00 PM"), otherwise as the chosen format writes them
+function rowTime(d) { return fmtTime.formatToParts(d).map(p => p.type === 'hour' ? p.value.padStart(2, '0') : p.value).join(''); }
 // the morning suns in one column: every time in the list as wide as the widest one
 function alignSuns(box) {
 	const ts = box.querySelectorAll('.lt-time');
@@ -3441,7 +3599,8 @@ function weekLead(d) { return (d.getDay() - WEEK_START + 7) % 7; }
 
 // ---- Settings popup: date format, time format, first day of the week (saved on this device) ----
 function openSettings() {
-	const cur = Object.assign({ date: '', time: '', week: 0, balance: '', zone: '' }, window.TK_SETTINGS || {}, { past: Portal.showPast ? '1' : '', len: Booking.pref });
+	const cur = Object.assign({ date: '', time: '', week: 0, balance: '', zone: '', months: '' }, window.TK_SETTINGS || {}, { past: Portal.showPast ? '1' : '', len: Booking.pref, stu: defaultStudent() });
+	if (cur.months !== 'one') cur.months = '';   // separate months is the default ('' saved as nothing; an older 'sep' too)
 	const az = acctZone();
 	// the time format as one of two choices: unset follows the device's
 	const devTime = () => /h2[34]/.test(new Intl.DateTimeFormat(navigator.language, { hour: 'numeric' }).resolvedOptions().hourCycle || '') ? '24' : '12';
@@ -3457,19 +3616,25 @@ function openSettings() {
 		['time', 'Time format', [['12', '12-hour: 3 PM'], ['24', '24-hour: 15:00']]],
 		['week', 'Week starts on', [[0, dow(0)], [1, dow(1)], [6, dow(6)]]],
 		// (was a checkbox by the view switch)
-		['past', 'Past lessons', [['', 'Hide'], ['1', 'Show']]]
+		['past', 'Past lessons', [['', 'Hide'], ['1', 'Show']]],
+		// Month view: one continuous calendar, or each month in its own grid
+		['months', 'Month view', [['', 'Separate months'], ['one', 'One calendar']]]
 	];
 	// the balance chip is off unless turned on here (only for whoever sees prices)
-	if (Booking.showPrices()) groups.push(['balance', 'Account balance', [['', 'Hide'], ['1', 'Show']]]);
+	if (Booking.showPrices()) groups.push(['balance', 'Account balance and lesson prices', [['', 'Hide'], ['1', 'Show']]]);
 	// (was the "Preferred lesson length" picker over the week)
 	if (Booking.bookable()) groups.push(['len', 'Preferred lesson length', BOOK_LENGTHS.map(m => [m, m + ' min'])]);
+	// a family of several: who the Book (and waitlist) popups start on
+	const famS = Booking.bookable() ? Booking.family() : [];
+	if (famS.length > 1) groups.push(['stu', 'Default student for bookings', [['', 'Last booked']].concat(famS.map(s => { const k = familyKids().find(x => x.id === s.id); return [s.id, k ? k.first : s.name]; }))]);
 	// only when the TutorBird account's zone differs from this device's: which one the page shows
 	if (az.differs) groups.push(['zone', 'Time zone', [['', 'This device: ' + tzLabel(az.here)], [az.acct, 'TutorBird account: ' + tzLabel(az.acct)]]]);
 	const d = bkDialog('<h3 id="bk-title">Settings</h3>'
 		// the formats as dropdowns; week start, past lessons and balance as a row of choices (as the Book popup's lengths)
-		+ groups.map(([k, label, opts]) => ['time', 'week', 'past', 'balance', 'len', 'zone'].includes(k)
+		+ groups.map(([k, label, opts]) => ['time', 'week', 'past', 'months', 'balance', 'len', 'zone', 'stu'].includes(k)
 			? '<div class="bk-field"><span id="st-l-' + k + '">' + label + '</span><div class="bk-lengths" role="radiogroup" aria-labelledby="st-l-' + k + '" data-st-seg="' + k + '">'
-				+ opts.map(([v, t]) => '<button type="button" role="radio" data-v="' + v + '" aria-checked="' + (String(cur[k]) === String(v)) + '">' + esc(t) + '</button>').join('') + '</div></div>'
+				+ opts.map(([v, t]) => { const kd = k === 'stu' && v && familyKids().find(x => x.id === v);   // a student's square before their name
+					return '<button type="button" role="radio" data-v="' + v + '" aria-checked="' + (String(cur[k]) === String(v)) + '"' + (kd ? ' class="st-stu" style="--kid:' + kd.color + '"' : '') + '>' + (kd ? kidDot(kd) : '') + esc(t) + '</button>'; }).join('') + '</div></div>'
 			: '<label class="bk-field"><span>' + label + '</span><select data-st="' + k + '">'
 			+ opts.map(([v, t]) => '<option value="' + v + '"' + (String(cur[k]) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></label>').join('')
 		// Save, with "Reset to default" on the same line (at its right)
@@ -3477,7 +3642,7 @@ function openSettings() {
 		+ '<button type="button" class="bk-change-time" data-bk="st-reset" style="margin-left: auto; align-self: center">Reset to default</button></div>');
 	// back to the device's formats and a Sunday week (Save keeps it)
 	d.querySelector('[data-bk="st-reset"]').addEventListener('click', () => {
-		Object.assign(cur, { time: devTime(), week: 0, balance: '', past: '', zone: '', len: lenDefault() });
+		Object.assign(cur, { time: devTime(), week: 0, balance: '', past: '', zone: '', months: '', len: lenDefault(), stu: '' });
 		lenReset = true;
 		d.querySelectorAll('select[data-st]').forEach(sel => { sel.value = String(cur[sel.dataset.st]); });
 		d.querySelectorAll('[data-st-seg]').forEach(g => g.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-checked', String(cur[g.dataset.stSeg]) === b.dataset.v)));
@@ -3493,8 +3658,9 @@ function openSettings() {
 		cur[sel.dataset.st] = sel.dataset.st === 'week' ? +sel.value : sel.value;
 	}));
 	d.querySelector('[data-bk="st-save"]').addEventListener('click', () => {
-		const out = {}; if (cur.time !== devTime()) out.time = cur.time; if (cur.week) out.week = cur.week; if (cur.balance) out.balance = 1; if (cur.zone) out.zone = cur.zone;
+		const out = {}; if (cur.time !== devTime()) out.time = cur.time; if (cur.week) out.week = cur.week; if (cur.balance) out.balance = 1; if (cur.zone) out.zone = cur.zone; if (cur.months) out.months = cur.months;
 		try { localStorage.setItem('tk-lesson-settings', JSON.stringify(out)); localStorage.setItem('tk-portal-past', cur.past ? '1' : '0'); } catch (e) {}
+		setDefaultStudent(cur.stu);
 		// the length: this student's (Reset: back to their own from TutorBird)
 		if (Booking.bookable()) {
 			if (lenReset) { try { const o = lenStore(); delete o[lenKey()]; localStorage.setItem('tk-lesson-length', JSON.stringify(o)); } catch (e) {} }
@@ -3534,8 +3700,8 @@ function bookedDays(days) {
 // The keys list only what the calendar shows: an item with nothing to point at is hidden.
 function syncMonthKey(box) {
 	const has = sel => !!box.querySelector('.portal-month-grid ' + sel);
-	const show = { 'k-free': has('.portal-day.is-free'), 'k-busy': has('.portal-day:not(.is-free):not(.is-booked):not(.has-lesson)'), 'k-booked': has('.portal-day.is-booked'),
-		'k-pm': has('.portal-pill, .portal-short'), 'k-am': has('.tk-sun'), 'k-today': has('.portal-day.is-today'), 'k-hol': has('.pm-hol'),
+	const show = { 'k-free': has('.portal-day.is-free'), 'k-busy': has('.portal-day:not(.pm-out):not(.is-free):not(.is-booked):not(.has-lesson)'), 'k-booked': has('.portal-day.is-booked'),
+		'k-pm': has('.portal-pill, .portal-short') && familyKids().length < 2, 'k-am': has('.tk-sun'), 'k-today': has('.portal-day.is-today'), 'k-hol': has('.pm-hol'),
 		'k-att-present': has('.att-present'), 'k-att-absent': has('.att-absent') };
 	box.querySelectorAll('.portal-month-key > span').forEach(k => { const c = Object.keys(show).find(c => k.classList.contains(c)); if (c) k.hidden = !show[c]; });
 }
@@ -3574,13 +3740,13 @@ function syncWeekKey(root) {
 	const kidKey = familyKids().map(k => k.ini + k.color + k.first).join('|');
 	if (keys.dataset.kids !== kidKey) {
 		keys.dataset.kids = kidKey;
-		keys.querySelectorAll('.kid-key-row').forEach(x => x.remove());
+		keys.querySelectorAll('.tk-key-kid').forEach(x => x.remove());
 		keys.insertAdjacentHTML('afterbegin', kidKeyRow('tk-key-kid'));
 	}
 	const show = weekKeyShow(root);
 	keys.querySelectorAll(':scope > span').forEach(k => {
 		const sw = k.querySelector('.legend-swatch'), c = sw && ['available', 'unavailable', 'busy', 'mine'].find(c => sw.classList.contains(c));
-		if (c) k.hidden = !show[c];
+		if (c) k.hidden = !show[c] || (c === 'mine' && familyKids().length > 1);
 		else if (k.querySelector('.tk-sun-key')) k.hidden = !show.sun;
 		else if (k.classList.contains('tk-key-today')) k.hidden = !show.today;
 		else if (k.classList.contains('tk-key-hol')) k.hidden = !show.hol;
@@ -3638,8 +3804,35 @@ function renderMonth() {
 	let dows = '<div></div>';
 	for (let i = 0; i < 7; i++) dows += '<div class="portal-month-dow' + (days[i].getDay() === 0 || days[i].getDay() === 6 ? ' is-weekend' : '') + '">' + esc(dowFmt.format(days[i])) + '</div>';
 	let rows = '', todayRow = 0;
-	for (let r = 0; r < days.length / 7; r++) {
-		const week = days.slice(r * 7, r * 7 + 7);
+	// Settings > Month view: "Separate months" (the default) draws each month as its own grid,
+	// under its name, with the other months' days left empty
+	const SEP = (window.TK_SETTINGS || {}).months !== 'one';   // (the default; 'one' = one continuous calendar)
+	box.classList.toggle('is-sep', SEP);
+	const sepWeeks = [];   // [week, its month, first row of the month?, last row?]
+	if (SEP) {
+		const ms = [...new Set(days.map(monthIdx))];
+		ms.forEach(m => {
+			// (a month whose shown days have all passed, e.g. the start of today's week)
+			if (!Portal.showPast && !days.some(d => monthIdx(d) === m && d >= today)) return;
+			const ws = [];
+			for (let r = 0; r < days.length / 7; r++) { const w = days.slice(r * 7, r * 7 + 7); if (w.some(d => monthIdx(d) === m)) ws.push(w); }
+			ws.forEach((w, k) => sepWeeks.push([w, m, k === 0, k === ws.length - 1]));
+		});
+	}
+	const sepTitle = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
+	const sepDows = '<div class="pm-sep-dows">' + [...dows.matchAll(/<div class="portal-month-dow[^"]*">[^<]*<\/div>/g)].map(x => x[0]).join('') + '</div>';
+	for (let r = 0; r < (SEP ? sepWeeks.length : days.length / 7); r++) {
+		const week = SEP ? sepWeeks[r][0] : days.slice(r * 7, r * 7 + 7);
+		if (SEP) {
+			const [, m, first, last] = sepWeeks[r];
+			const i0 = days.indexOf(week[0]);
+			if (first) rows += '<div class="pm-sep-title">' + esc(sepTitle.format(week.find(d => monthIdx(d) === m))) + '</div>' + sepDows;
+			week.forEach((d, c) => {
+				if (monthIdx(d) !== m) { rows += '<div class="portal-day pm-out' + (c === 0 ? ' c-first' : '') + (c === 6 ? ' c-last' : '') + (last ? ' r-last' : '') + '" aria-hidden="true"></div>'; return; }
+				rows += dayCell(d, i0 + c, c, last, false, false);
+			});
+			continue;
+		}
 		// name the month on the first row whose Sunday is in it (and on the top row)
 		const firstOf = week[0].getDate() <= 7 || r === 0 ? week[0] : null;
 		const edge = r > 0 && monthIdx(days[r * 7 - 7]) !== monthIdx(week[0]);
@@ -3648,7 +3841,15 @@ function renderMonth() {
 			const i = r * 7 + c, m = monthIdx(d);
 			if (dayKey(d) === todayKey) todayRow = r;
 			const up = i >= 7 && monthIdx(days[i - 7]) !== m, left = c > 0 && monthIdx(days[i - 1]) !== m;
-			const cls = ['portal-day', c === 0 ? 'c-first' : '', c === 6 ? 'c-last' : '', r === days.length / 7 - 1 ? 'r-last' : '', up ? 'mb-top' : '', left ? 'mb-left' : '', dayKey(d) === todayKey ? 'is-today' : '', d < today ? 'is-pastday' : '', d >= bookEnd ? 'is-beyond' : '', d.getDay() === 0 || d.getDay() === 6 ? 'is-weekend' : '', free[i] ? 'is-free' : '', booked[i] ? 'is-booked' : ''].join(' ').replace(/\s+/g, ' ').trim();
+			rows += dayCell(d, i, c, r === days.length / 7 - 1, up, left);
+		});
+	}
+	// one day's box (i: its place in days, c: its column)
+	function dayCell(d, i, c, rLast, up, left) {
+			// green meets green: the line between them is the week view's deeper green (shown, open, lesson-free neighbours only)
+			const open = j => j >= 0 && free[j] && !byDay[dayKey(days[j])] && (!SEP || monthIdx(days[j]) === monthIdx(d));
+			const gl = open(i) ? [open(i - 7) && !(SEP && up) ? 'gl-top' : '', c > 0 && open(i - 1) ? 'gl-left' : ''].join(' ') : '';
+			const cls = ['portal-day', gl, c === 0 ? 'c-first' : '', c === 6 ? 'c-last' : '', rLast ? 'r-last' : '', up ? 'mb-top' : '', left ? 'mb-left' : '', dayKey(d) === todayKey ? 'is-today' : '', d < today ? 'is-pastday' : '', d >= bookEnd ? 'is-beyond' : '', d.getDay() === 0 || d.getDay() === 6 ? 'is-weekend' : '', free[i] ? 'is-free' : '', booked[i] ? 'is-booked' : ''].join(' ').replace(/\s+/g, ' ').trim();
 			const two = (byDay[dayKey(d)] || []).length === 2;
 			const pills = (byDay[dayKey(d)] || []).map(l => '<span class="portal-pill' + (isPast(l) ? ' is-past' : '') + attClass(l) + '"' + kidAttrs(l) + ' title="' + esc(timeRange(l.start, l.end) + ' (' + minutesOf(l) + ' min)') + '">' + (two ? '<span>' + shortTimeHTML(l.start) + amSun(l.start) + '</span><span class="portal-pill-len">' + minutesOf(l) + ' min</span>' : pillParts(l.start, minutesOf(l))) + '</span>').join('');
 			// narrow layout: a lesson day shows its time ("10:00", "3:30"), with the length
@@ -3662,8 +3863,7 @@ function renderMonth() {
 			const hol = !n && typeof federalHoliday === 'function' ? federalHoliday(d) : null;
 			const holChip = hol ? '<span class="pm-hol" tabindex="0" role="note" aria-label="' + esc(hol) + '"><i class="fa-solid fa-flag-usa" aria-hidden="true"></i><span>' + esc(hol) + '</span></span>' : '';
 			const multi = n > 1 ? '<span class="portal-multi" role="button" tabindex="0" aria-haspopup="dialog"><span>' + n + '</span><span>lessons</span></span>' : '';
-			rows += '<div class="' + cls + (short ? ' has-lesson' : '') + (n > 1 ? ' is-multi' : '') + (n === 2 ? ' is-two' : '') + '" data-ts="' + d.getTime() + '" title="' + esc(fmtRowDate.format(d)) + '"><span class="portal-day-num">' + d.getDate() + holChip + '</span>' + (pills ? '<span class="portal-day-pills">' + pills + '</span><span class="portal-day-short">' + short + '</span>' : '') + multi + '</div>';
-		});
+			return '<div class="' + cls + (short ? ' has-lesson' : '') + (n > 1 ? ' is-multi' : '') + (n === 2 ? ' is-two' : '') + '" data-ts="' + d.getTime() + '" title="' + esc(fmtRowDate.format(d)) + '"><span class="portal-day-num">' + d.getDate() + holChip + '</span>' + (pills ? '<span class="portal-day-pills">' + pills + '</span><span class="portal-day-short">' + short + '</span>' : '') + multi + '</div>';
 	}
 	box.innerHTML = '<div class="portal-month-head">'
 		+ '<div class="portal-month-key">' + kidKeyRow('k-kid') + '<span class="k-free" title="Days with times you can book">Available</span><span class="k-busy" title="Days with no times you can book">Unavailable</span>' + (booked.includes(true) ? '<span class="k-booked" title="Days with no times left, booked by others">Booked by others</span>' : '') + '<span class="k-pm">Booked by you</span><span class="k-am"><i class="fa-solid fa-sun tk-sun-key" aria-hidden="true"></i>AM lesson</span><span class="k-att k-att-present">' + attDot('present') + 'Attended</span><span class="k-att k-att-absent">' + attDot('absent') + 'Absent</span>' + '<span class="k-today">Today</span><span class="k-hol"><span class="pm-hol-key"><i class="fa-solid fa-flag-usa" aria-hidden="true"></i></span>Holiday</span></div>'
@@ -3680,7 +3880,7 @@ function renderMonth() {
 	probe.className = 'portal-day';
 	probe.style.cssText = 'position:absolute;visibility:hidden;width:max-content';
 	probe.innerHTML = '<span class="portal-day-num">30</span><span class="portal-day-pills"><span class="portal-pill">' + pillParts(new Date(2000, 0, 1, 10, 30), 90) + '</span></span>';
-	box.querySelector('.portal-month-grid').appendChild(probe);
+	box.querySelector(SEP ? '.portal-month-scroll .portal-month-grid' : '.portal-month-grid').appendChild(probe);   // (separate months: the top weekday row is hidden)
 	const probeW = Math.ceil(probe.getBoundingClientRect().width);
 	// (drawn while hidden: no size to measure, so leave the columns to size themselves)
 	if (probeW) box.style.setProperty('--pm-col', Math.min(PM_COL_MAX, probeW) + 'px'); else box.style.removeProperty('--pm-col');
@@ -3693,7 +3893,7 @@ function renderMonth() {
 		box.classList.toggle('is-narrow', scroller.firstElementChild.scrollWidth > scroller.clientWidth + 2);
 		// wide days: time and length side by side if every chip fits, else stacked
 		box.classList.remove('pill-stack');
-		if (!box.classList.contains('is-narrow')) box.classList.toggle('pill-stack', [...box.querySelectorAll('.portal-day.has-lesson:not(.is-two) .portal-pill > span')].some(x => x.scrollWidth > x.clientWidth + 0.5));
+		if (!box.classList.contains('is-narrow')) box.classList.toggle('pill-stack', [...box.querySelectorAll('.portal-day.has-lesson:not(.is-two) .portal-pill, .portal-day.has-lesson:not(.is-two) .portal-pill > span')].some(x => x.scrollWidth > x.clientWidth + 0.5));
 		// narrow chips: side by side if every one fits its day, else stacked
 		// (the time counts too: "10:30 AM" can be cut off inside a chip that itself fits)
 		// (the chip's own boxes only: an attendance badge or child dot hangs over its edge on purpose)
@@ -3737,6 +3937,18 @@ function renderMonth() {
 	separateStamps(scroller.firstElementChild);
 	drawMonthEdges(scroller.firstElementChild);
 	markGoto(box);
+	if (typeof updateNextAvail === 'function') updateNextAvail();
+	placeMonthKey();
+}
+// In Month the key sits at the top left of the controls' row, over the calendar (as in Week);
+// in the other views it goes back under the month (hidden with it)
+function placeMonthKey() {
+	const vb = document.getElementById('portal-viewbar'), box = document.getElementById('portal-month');
+	if (!vb || !box) return;
+	const fresh = box.querySelector('.portal-month-head'), old = vb.querySelector(':scope > .portal-month-head');
+	const sw = vb.querySelector('.portal-vb-view');
+	if (portalView === 'month' && sw) { const k = fresh || old; if (fresh && old) old.remove(); if (k && k.nextElementSibling !== sw) sw.before(k); }
+	else if (old) { if (fresh) old.remove(); else box.appendChild(old); }
 }
 
 // A lesson's attendance badge (top right) and the next day's student stamp (top left) hang
@@ -3786,6 +3998,7 @@ function fitMonthNames(grid) {
 let edgesObserver = null;
 function drawMonthEdges(grid) {
 	if (!grid) return;
+	if (grid.closest('.is-sep')) { const o = grid.querySelector('.pm-edges'); if (o) o.remove(); return; }   // separate months: no boundary lines
 	fitMonthNames(grid);
 	const old = grid.querySelector('.pm-edges'); if (old) old.remove();
 	const cells = [...grid.querySelectorAll('.portal-day')];
@@ -3824,7 +4037,7 @@ function markGoto(root) {
 	const first = typeof minDayOffset === 'function' ? minDayOffset() : 0;
 	root.querySelectorAll('[data-ts]').forEach(el => { const i = weekIndexOf(+el.dataset.ts); el.classList.toggle('is-goto', i >= first && i <= last); });
 }
-function gotoDay(ts) {
+function gotoDay(ts, glide) {   // glide: the week glides there once the page has scrolled to it (else it's simply shown)
 	if (typeof renderWeek !== 'function' || typeof cachedEvents === 'undefined' || !cachedEvents) return;
 	const idx = weekIndexOf(ts);
 	const lo = typeof minDayOffset === 'function' ? minDayOffset() : 0;
@@ -3832,7 +4045,8 @@ function gotoDay(ts) {
 	if (portalView !== 'week') setView('week', true);
 	// the week shown starts on that day's week start, Sunday by default (or today, if that has passed)
 	const day = Math.max(lo, Math.min(maxDayOffset(), idx - weekLead(new Date(ts))));
-	if (day !== dayOffset) { const from = dayOffset; dayOffset = day; renderWeek(from); }
+	const slide = glide && window.calGlideTo && day !== dayOffset;
+	if (day !== dayOffset && !slide) { const from = dayOffset; dayOffset = day; renderWeek(from); }
 	const cal = document.querySelector('#root .calendar') || document.getElementById('root');
 	// centre it in the space below the fixed navbar (and banner); if it's taller
 	// than that space, line its top up just under the navbar
@@ -3851,7 +4065,8 @@ function gotoDay(ts) {
 		})(t0);
 	});
 	// after the page scroll and any week slide have finished
-	scrolled.then(() => Promise.all(document.getAnimations().filter(a => a.effect && a.effect.target && document.getElementById('root').contains(a.effect.target)).map(a => a.finished.catch(() => {}))))
+	scrolled.then(() => { if (slide) { window.calGlideTo(day); return new Promise(r => requestAnimationFrame(r)); } })
+		.then(() => Promise.all(document.getAnimations().filter(a => a.effect && a.effect.target && document.getElementById('root').contains(a.effect.target)).map(a => a.finished.catch(() => {}))))
 		.then(() => {
 			const live = '.calendar-days-track:not(.calendar-days-old)';   // not a week sliding out
 			const head = document.querySelector('#root ' + live + ' .calendar-head-cell[data-day="' + idx + '"]');
@@ -3957,7 +4172,11 @@ function hookWeek() {
 		if (!loading) Portal.weekDays = days;
 		// a sample student's lessons move onto the schedule once it (re)loads
 		if (!loading && (Portal.studentId || '').startsWith('demo-') && Portal.mockFor !== cachedEvents) { selectStudent(Portal.studentId); return; }
-		if (!loading) { drawMine(root, days); syncWeekKey(root); renderMonth(); markGoto(document.getElementById('portal-table')); }
+		// (a hidden month is drawn afresh when it's shown, in setView: redrawing it here held up
+		// the end of every week drag or scroll)
+		const month = document.getElementById('portal-month');
+		const monthLater = month && month.hidden && (Portal.lessons.length || document.getElementById('portal-table-section').classList.contains('is-none'));
+		if (!loading) { drawMine(root, days); bkGhostPaint(); syncWeekKey(root); if (!monthLater) renderMonth(); markGoto(document.getElementById('portal-table')); }
 	};
 	// the length picker above the calendar sets the snippet's length (its own switch is hidden)
 	bookLengthDefault(true);
@@ -4132,12 +4351,15 @@ function renderAcctTz() {
 		location.reload(); return;
 	}
 	box.hidden = !differs;
-	if (!differs) { box.innerHTML = ''; return; }
+	// the note's own words, under the time zone line that placeNotes puts in the same box
+	let t = box.querySelector('.portal-tz-acct-text');
+	if (!differs) { if (t) t.remove(); try { placeNotes(); } catch (e) {} return; }
 	const gear = '<button type="button" class="wl-link" id="portal-tz-settings">Settings</button>';
-	box.innerHTML = '<i class="fa-solid fa-globe" aria-hidden="true"></i><span>' + (window.TK_ZONE
-		? 'Times are shown in your TutorBird account\'s zone, ' + esc(tzLabel(acct)) + '. This device uses ' + esc(tzLabel(here)) + '. To show times in the device\'s zone, change Time zone in ' + gear + '.'
-		: 'Times are shown in your device\'s zone, ' + esc(tzLabel(here)) + '. Your TutorBird account uses ' + esc(tzLabel(acct)) + ', so reminder emails use that zone. To show times in that zone here, change Time zone in ' + gear + '. To change the account\'s zone, <a href="login.html#tutorbird">log in to TutorBird</a>.')
-		+ '</span>';
+	if (!t) { t = document.createElement('span'); t.className = 'portal-tz-acct-text'; box.appendChild(t); }
+	t.innerHTML = window.TK_ZONE
+		? 'That\'s your TutorBird account\'s zone. This device uses ' + esc(tzLabel(here)) + '. To show times in the device\'s zone, change Time zone in ' + gear + '.'
+		: 'That\'s this device\'s zone. Your TutorBird account uses ' + esc(tzLabel(acct)) + ', so reminder emails use that zone. To show times in that zone here, change Time zone in ' + gear + '. To change the account\'s zone, <a href="login.html#tutorbird">log in to TutorBird</a>.';
+	try { placeNotes(); } catch (e) {}
 }
 document.addEventListener('click', e => { if (e.target.closest('#portal-tz-settings')) openSettings(); });
 
@@ -4327,13 +4549,15 @@ function placeViewbar() {
 	if (inWeek) { if (vb.nextElementSibling !== grid) grid.before(vb); }
 	else { const t = document.getElementById('portal-none'); if (t && vb.nextElementSibling !== t) t.before(vb); }
 	vb.classList.toggle('in-week', inWeek);
+	placeMonthKey();
+	placeListKey();
 	alignViewbar();
 	placeNotes();
 	if (typeof placeViewInd === 'function') requestAnimationFrame(() => placeViewInd(null));
 }
-// Right under the lessons (list, month or week calendar): the time zone line ("Showing times
-// over the next 90 days ..."). Then the waitlist and the lessons-taken card; in Week those go
-// in between the time zone line and the calendar's other notes.
+// At the bottom, with the page's other small notes: after the waitlist and the lessons-taken
+// card, the time zone line ("Showing times over the next 90 days ..."); in Week the calendar's
+// own line, first of the calendar's notes.
 function placeNotes() {
 	const wl = document.getElementById('wl'), stats = document.getElementById('portal-stats');
 	if (wl && stats && wl.nextElementSibling !== stats) wl.after(stats);
@@ -4341,16 +4565,22 @@ function placeNotes() {
 	const home = document.getElementById('wl-week-home');
 	const tzw = document.getElementById('tz-info'), tzLine = tzw && tzw.closest('.subtitle');
 	const tz = document.querySelector('.portal-tz'), acct = document.getElementById('portal-tz-acct');
-	let first = tzLine ? tzLine.nextElementSibling : document.querySelector('#portal-week .cal-container > .subtitle');
-	if (first && first === acct) first = acct.nextElementSibling;
-	if (home && first && home.nextElementSibling !== first) first.before(home);
-	// in List and Month, this section's time zone line right under the list and the month
-	const month = document.getElementById('portal-month');
-	if (month && tz && month.nextElementSibling !== tz) month.after(tz);
-	// the account's time zone note: right under the time zone line in all three views
-	// (in Week that's the calendar's own line, under its key)
+	// the view's time zone line (in Week the calendar's own, under its key)
 	const line = portalView === 'week' && tzLine ? tzLine : tz;
-	if (acct && line && line.nextElementSibling !== acct) line.after(acct);
+	// a line inside the account's zone note that shouldn't be (other view, note hidden) comes back out first
+	[tzLine, tz].forEach(l => { if (l && acct && l.parentElement === acct && (l !== line || acct.hidden)) acct.before(l); });
+	const out = l => l && acct && l.parentElement === acct ? acct : l;
+	// in Week: the waitlist and lessons taken, then the time zone line and the calendar's other notes
+	const first = tzLine ? out(tzLine) : document.querySelector('#portal-week .cal-container > .subtitle');
+	if (home && first && home.nextElementSibling !== first) first.before(home);
+	// in List and Month, this section's time zone line at its end (after the waitlist and lessons taken)
+	const sec = document.getElementById('portal-table-section');
+	const tail = [stats, wl, document.getElementById('portal-book-cta'), document.getElementById('portal-month')].find(e => e && sec && e.parentElement === sec);
+	if (tail && tz && tail.nextElementSibling !== out(tz)) tail.after(out(tz));
+	// the account's time zone note: right under the time zone line in all three views,
+	// and when it's shown the two are one note (the line inside it, first)
+	if (acct && line && out(line) !== acct && line.nextElementSibling !== acct) line.after(acct);
+	if (acct && line && !acct.hidden && line.parentElement !== acct) acct.prepend(line);
 }
 // over the week the controls sit in the calendar's wider box: padded in to the page's column,
 // so the switch and the gear are the same width and place in all three views
@@ -4604,9 +4834,13 @@ setView();
 			+ '<p class="portal-linked-note">' + (email
 			? 'This browser is linked to TutorBird and is displaying your live lesson information. '
 				// (hidden by readOnlyLook when booking online isn't turned on)
-				+ '<span class="pl-change">' + tapWord('Click') + ' any lesson to cancel or reschedule. </span>'
+				+ '<span class="pl-change">' + tapWord('Click') + ' any green time on the calendar to book and ' + tapWord('click') + ' any existing lesson to cancel or reschedule. Lessons can be booked as soon as 12 hours in advance and as far ahead as 90 days in advance<span class="legend-next-avail" hidden></span>. </span>'
 				+ portal + ', and ' + tapWord('click') + ' <button type="button" class="pl-link" id="portal-unlink">here</button> to unlink your email.'
 			: portal + '.') + '</p>';
+		if (typeof updateNextAvail === 'function') updateNextAvail();   // "(next available ...)" after the booking window
+		// its date jumps to that day on the Week calendar (as a list row or month day does)
+		const na = who.querySelector('.legend-next-avail');
+		if (na) na.addEventListener('click', e => { const g = e.target.closest('.next-avail-go'); if (g) gotoDay(+g.dataset.goTs, true); });
 		// the chip goes up on the title's line (before Help), the note stays here
 		const chip = who.querySelector('.ls-who'); if (chip) { const hb = document.getElementById('portal-help'); hb.parentNode.insertBefore(chip, hb); }
 		if (typeof readOnlyLook === 'function') readOnlyLook();   // "Click any lesson ..." only where lessons can be changed
