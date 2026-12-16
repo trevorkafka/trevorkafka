@@ -1,4 +1,15 @@
 [
+	{"date": "2026-12-15",
+	"vocabulary": [
+		{"word": "I'll", "IPA": "/ɑl/", "translation": "我会（I will 的缩写）"},
+		{"word": "all", "IPA": "/ɑl/", "translation": "所有；全部"},
+		{"word": "eat", "IPA": "/it/", "translation": "吃"},
+		{"word": "ate", "IPA": "/eɪt/", "translation": "吃（eat 的过去式）"},
+		{"word": "wake", "IPA": "/weɪk/", "translation": "醒来"},
+		{"word": "woke", "IPA": "/woʊk/", "translation": "醒来（wake 的过去式）"},
+		{"word": "breakfast", "IPA": "/ˈbrɛk.fəst/", "translation": "早餐"},
+		{"word": "already", "IPA": "/ɑlˈrɛ.di/", "translation": "已经"}
+	]},
 	{"date": "2026-12-14",
 	"vocabulary": [
 		{"word": "work trip", "IPA": "/wɜrk trɪp/", "translation": "出差（名词）"},
