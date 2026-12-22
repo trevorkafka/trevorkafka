@@ -170,12 +170,16 @@ const play=()=>{
   const ws=syls().map(w=>w.d),text=ws.join(''),starts=[];ws.reduce((c,w)=>(starts.push(c),c+w.length),0);
   const at=c=>{let k=0;starts.forEach((s,j)=>{if(c>=s)k=j});return k};
   stop();const me=run;
-  const u=utter(text,.95);let ac=0,aT=0;const per=95/u.rate;
-  // boundary events (when the voice sends them) re-anchor the estimate; the timer keeps advancing inside multi-syllable words
-  u.onstart=()=>{if(me!==run)return;ac=0;aT=performance.now();lit(0);
-    timer=setInterval(()=>lit(at(Math.min(text.length-1,ac+(performance.now()-aT)/per))),40)};
-  u.onboundary=e=>{if(me!==run||(e.name&&e.name!=='word'))return;ac=e.charIndex;aT=performance.now();lit(at(ac))};
-  u.onend=u.onerror=()=>{if(me===run){clearInterval(timer);lit(-1)}};
+  const u=utter(text,.95),last=ws.length-1,per=230/u.rate;
+  // estimate by syllables; boundary events re-anchor; shown index steps one syllable at a time (min 110 ms each) so none is skipped
+  let ak=0,aT=0,shown=-1,stepT=0,ended=false;
+  const tick=()=>{const now=performance.now();
+    let target=ended?last:Math.min(last,ak+Math.floor((now-aT)/per));
+    if(shown<target&&now-stepT>=110){shown++;stepT=now;lit(shown)}
+    if(ended&&shown>=last&&now-stepT>=200){clearInterval(timer);lit(-1)}};
+  u.onstart=()=>{if(me!==run)return;ak=0;aT=performance.now();shown=0;stepT=aT;lit(0);timer=setInterval(tick,30)};
+  u.onboundary=e=>{if(me!==run||(e.name&&e.name!=='word'))return;const k=at(e.charIndex);if(k>ak){ak=k;aT=performance.now()}};
+  u.onend=u.onerror=()=>{if(me===run){ended=true;if(!timer)lit(-1)}};
   synth.speak(u);
 };
 ['th','sp','tgs'].forEach(i=>$(i).addEventListener('click',play));
