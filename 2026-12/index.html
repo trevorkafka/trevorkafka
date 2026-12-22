@@ -167,10 +167,10 @@ function utter(text,rate){const u=new SpeechSynthesisUtterance(text);u.lang='th-
 function ready(){if(!synth){$('note').textContent='This browser cannot speak text aloud.';return false}$('note').textContent=voice?'':'No Thai voice found on this device.';return true}
 const play=()=>{
   if(!ready())return;
-  const ws=syls().map(w=>w.s),text=ws.join(''),starts=[];ws.reduce((c,w)=>(starts.push(c),c+w.length),0);
+  const ws=syls().map(w=>w.d),text=ws.join(''),starts=[];ws.reduce((c,w)=>(starts.push(c),c+w.length),0);
   const at=c=>{let k=0;starts.forEach((s,j)=>{if(c>=s)k=j});return k};
   stop();const me=run;
-  const u=utter(text,.8);let ac=0,aT=0;const per=95/u.rate;
+  const u=utter(text,.95);let ac=0,aT=0;const per=95/u.rate;
   // boundary events (when the voice sends them) re-anchor the estimate; the timer keeps advancing inside multi-syllable words
   u.onstart=()=>{if(me!==run)return;ac=0;aT=performance.now();lit(0);
     timer=setInterval(()=>lit(at(Math.min(text.length-1,ac+(performance.now()-aT)/per))),40)};
