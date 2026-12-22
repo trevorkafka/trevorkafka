@@ -120,8 +120,8 @@ const SETS={
       {en:'hello / goodbye',ro:'sà-wàt-dii',th:[S('ส','สะ','L',0),S('วัส','หวัด','L',0,'t','หวะ',0,'part of สวัสดี, hello'),S('ดี',0,'M',1)]},
       {en:'thank you',ro:'kɔ̀ɔp-kun',th:[S('ขอบ',0,'L',1,'p','ข่อ',0,'part of ขอบคุณ, thank you'),S('คุณ',0,'M',0)]},
       {en:'check, please',ro:'chék-bin',th:[S('เช็ค',0,'H',0,'k','เชะ',0,'check'),S('บิล',0,'M',0)]},
-      {en:'elephant',ro:'cháang',th:[S('ช้าง',0,'H',1)]},
-      {en:'Chiang Mai',ro:'chiang-mài',th:[S('เชียง',0,'M',1),S('ใหม่',0,'L',0)]}]}],
+      {en:'elephant',ro:'cháang',bare:true,th:[S('ช้าง',0,'H',1)]},
+      {en:'Chiang Mai',ro:'chiang-mài',bare:true,th:[S('เชียง',0,'M',1),S('ใหม่',0,'L',0)]}]}],
    compose:([g])=>[g]}
 };
 const REG={neutral:null,male:{en:'polite ending (male)',ro:'kráp',th:[S('ครับ',0,'H',0,'p','คระ',0,'polite ending, male')]},female:{en:'polite ending (female)',ro:'kâ',th:[S('ค่ะ',0,'F',0)]}};
@@ -149,7 +149,8 @@ function makeWheel(el,items,start){
 let wheels=[];
 const synth=window.speechSynthesis;
 let voice=null,mVoice=null,timer=null,run=0,gap=null,cur=null;
-function words(){const def=SETS[set];return [...def.compose(wheels.map((w,i)=>def.wheels[i].items[w.idx])),...(REG[reg]?[REG[reg]]:[])]}
+// bare items (names, nouns) never take ครับ/ค่ะ
+function words(){const def=SETS[set],ws=def.compose(wheels.map((w,i)=>def.wheels[i].items[w.idx]));return [...ws,...(REG[reg]&&!ws.some(i=>i.bare)?[REG[reg]]:[])]}
 function syls(){
   const def=SETS[set];
   return words().flatMap(i=>i.th);
