@@ -59,6 +59,7 @@ main{width:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;a
 .cmp button .mk{width:18px;height:18px;opacity:1}
 .cmp .ok{background:light-dark(#dcf3e2,#173a24);color:light-dark(#11602e,#9be3b0)}
 .cmp .no{background:light-dark(#fbe0dc,#4a1f19);color:light-dark(#a3261a,#ffb4a8)}
+.cmp span[lang],.pp span{position:relative;top:-.1em}
 .cmp small{font:400 13px Manrope,sans-serif;color:var(--mute)}
 #parts{width:100%;max-width:520px;margin:48px auto 24px;scroll-margin-top:24px}
 #parts table{width:100%;border-collapse:collapse;font-size:16px}
@@ -214,7 +215,7 @@ const play=()=>{
   const tick=()=>{const now=performance.now();
     if(shown<target(now)&&now-stepT>=110){shown++;stepT=now;lit(shown)}
     if(ended&&shown>=last&&now-stepT>=200){clearInterval(timer);timer=null;lit(-1)}};
-  say(text,{onstart:d=>{if(me!==run)return;t0=performance.now();D=(d?d*.92:tot*230)||1;shown=0;stepT=t0;lit(0);timer=setInterval(tick,30)},
+  say(text,{onstart:d=>{if(me!==run)return;t0=performance.now()+(d?100:0);D=(d?Math.max(200,d-240):tot*230)||1;shown=0;stepT=t0;lit(0);timer=setInterval(tick,30)},
             onend:()=>{ended=true;if(!timer)lit(-1)}});
 };
 ['th','sp'].forEach(i=>$(i).addEventListener('click',play));
