@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thai phrase lock</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=Mali:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111111);--ink:light-dark(#141414,#f2f2f2);--mute:light-dark(#8a8a8a,#777);--line:light-dark(#e6e6e6,#2a2a2a);--band:light-dark(#f4f4f4,#1c1c1c);--acc:#d9361f;--row:56px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:24px 16px;overflow-x:clip}
+main{width:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;align-items:center;gap:36px}
+.seg{display:flex;background:var(--band);border-radius:999px;padding:4px;gap:2px}
+.seg button{font:600 14px/1 Manrope,sans-serif;color:var(--mute);background:none;border:0;border-radius:999px;padding:0 16px;height:40px;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0002}
+.seg button:focus-visible,.wheel:focus-visible,.th:focus-visible,.ic:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.top{display:flex;flex-direction:column;align-items:center;gap:14px}
+.grp{display:flex;flex-direction:column;align-items:center;gap:6px}
+.lbl{font-size:13px;color:var(--mute)}
+.lock{position:relative;display:flex;gap:12px;width:100%;justify-content:center}
+.lock::before{content:"";position:absolute;left:0;right:0;top:calc(50% - var(--row)/2);height:var(--row);border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--band);border-radius:12px;pointer-events:none}
+.wheel{position:relative;height:calc(var(--row)*5);overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;flex:1 1 0;max-width:220px;border-radius:12px;
+ -webkit-mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);overscroll-behavior:contain}
+.wheel::-webkit-scrollbar{display:none}
+.wheel div{height:var(--row);display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font-size:22px;font-weight:600;color:var(--mute);cursor:pointer;user-select:none;white-space:nowrap;transition:color .15s}
+.wheel div.on{color:var(--ink)}
+.wheel .pad{scroll-snap-align:none;cursor:default}
+.out{display:flex;flex-direction:column;align-items:center;gap:6px}
+.th{font:600 34px/1.4 Mali,"Noto Sans Thai",sans-serif;cursor:pointer;padding:4px 10px;border-radius:12px;margin-right:6px}
+.th:hover{background:var(--band)}
+.ic{width:48px;height:48px;border:0;border-radius:50%;background:none;color:var(--acc);display:grid;place-items:center;cursor:pointer;flex:none}
+.ic:hover{background:var(--band)}
+.ics{display:flex;gap:2px}.ic svg{width:28px;height:28px}#slow svg{width:36px;height:28px}
+.th span{transition:color .12s}
+.tgs{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;cursor:pointer}
+.tg line{stroke:var(--line);stroke-width:1}
+.tg path{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;transition:stroke .12s}
+.tg.say path{stroke:var(--acc)}
+.th span.say{color:var(--acc)}
+#note{color:var(--mute);font-size:13px;text-align:center;min-height:1em;margin:0}
+@media(prefers-reduced-motion:reduce){.th span{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+  <div class="grp"><span class="lbl" id="l-reg">Register</span>
+  <div class="seg" id="reg" role="group" aria-labelledby="l-reg">
+    <button type="button" id="r-neutral" data-r="neutral">Neutral</button>
+    <button type="button" id="r-male" data-r="male">Polite (male)</button>
+    <button type="button" id="r-female" data-r="female">Polite (female)</button>
+  </div></div>
+  <div class="grp"><span class="lbl" id="l-set">Category</span>
+  <div class="seg" id="set" role="group" aria-labelledby="l-set">
+    <button type="button" id="s-flavors" data-s="flavors">Flavors</button>
+    <button type="button" id="s-phrases" data-s="phrases">Phrases</button>
+  </div></div>
+  </div>
+  <div class="lock" id="lock"></div>
+  <div class="out">
+    <div class="tgs" id="tgs" aria-hidden="true"></div>
+    <span class="th" id="th" lang="th" role="button" tabindex="0" aria-label="Play in Thai"></span>
+    <span class="ics"><button type="button" class="ic" id="sp" aria-label="Play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+    <button type="button" class="ic" id="slow" aria-label="Play slowly, one syllable at a time"><svg viewBox="0 0 30 22" aria-hidden="true"><path fill="currentColor" d="M4 15C4 9 8.5 4.5 14 4.5S24 9 24 15z"/><path fill="none" stroke="var(--bg)" stroke-width="1.3" d="M9.5 8.5l4.5-2 4.5 2 1 4-5.5 2-5.5-2zM14 6.5v8M8.5 12.5 4.6 13.4M19.5 12.5l3.9.9M9.5 8.5 7 6.8M18.5 8.5 21 6.8"/><ellipse fill="currentColor" cx="26.3" cy="11.5" rx="3.2" ry="2.8"/><circle fill="var(--bg)" cx="27.3" cy="10.8" r=".7"/><path fill="currentColor" d="M6.5 14.5h4l-.7 5H7.2zM17.5 14.5h4l-.7 5h-2.6zM4.4 14 1 16.2l3.8-.3z"/></svg></button></span>
+  </div>
+  <p id="note"></p>
+</main>
+<script>
+{
+const S=(d,s,t,l)=>({d,s:s||d,t,l});
+// pitch contours, y: 0 top (high) .. 1 bottom (low)
+const TONE={M:[.5,.5,.5],L:[.62,.72,.82],F:[.3,.22,.85],H:[.32,.24,.12],R:[.62,.75,.15]};
+function graph(t,l){const w=l?72:40,h=40,p=5,ys=TONE[t];
+  const y=v=>(p+v*(h-2*p)).toFixed(1),x=f=>(p+f*(w-2*p)).toFixed(1);
+  return `<svg class="tg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">${[.2,.5,.8].map(g=>`<line x1="0" x2="${w}" y1="${y(g)}" y2="${y(g)}"/>`).join('')}<path d="M${x(0)} ${y(ys[0])}Q${x(.5)} ${y(ys[1]+(ys[1]-(ys[0]+ys[2])/2))} ${x(1)} ${y(ys[2])}"/></svg>`}
+const SETS={
+  flavors:{wheels:[
+    {label:'Amount',start:1,items:[
+      {en:'not',th:[S('ไม่',0,'F',0)],pre:true},
+      {en:'a little',th:[S('น้อย',0,'H',1)]},
+      {en:'a little bit',th:[S('นิด',0,'H',0),S('หน่อย',0,'L',0)]},
+      {en:'very',th:[S('มาก',0,'F',1)]}]},
+    {label:'Taste',start:0,items:[{en:'spicy',th:[S('เผ็ด',0,'L',0)]},{en:'sweet',th:[S('หวาน',0,'R',1)]}]}],
+   compose:([m,a])=>m.pre?[...m.th,...a.th]:[...a.th,...m.th]},
+  phrases:{wheels:[
+    {label:'Phrase',start:0,items:[
+      {en:'hello / goodbye',th:[S('ส','สะ','L',0),S('วัส','หวัด','L',0),S('ดี',0,'M',1)]},
+      {en:'thank you',th:[S('ขอบ',0,'L',1),S('คุณ',0,'M',0)]},
+      {en:'check, please',th:[S('เช็ค',0,'H',0),S('บิล',0,'M',0)]},
+      {en:'elephant',th:[S('ช้าง',0,'H',1)]}]}],
+   compose:([g])=>g.th}
+};
+const REG={neutral:[],male:[S('ครับ',0,'H',0)],female:[S('ค่ะ',0,'F',0)]};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let reg=REG[store.get('thlock-reg')]?store.get('thlock-reg'):'neutral';
+let set=SETS[store.get('thlock-set')]?store.get('thlock-set'):'flavors';
+const $=id=>document.getElementById(id);
+
+function makeWheel(el,items,start){
+  const row=()=>el.querySelector('[data-i]').offsetHeight;
+  el.innerHTML='<div class="pad"></div><div class="pad"></div>'+items.map((it,i)=>`<div data-i="${i}">${it.en}</div>`).join('')+'<div class="pad"></div><div class="pad"></div>';
+  const cells=[...el.querySelectorAll('[data-i]')];
+  const w={idx:start,el};
+  const pos=()=>Math.min(items.length-1,Math.max(0,Math.round(el.scrollTop/row())));
+  const go=(k,smooth)=>el.scrollTo({top:k*row(),behavior:smooth?'smooth':'auto'});
+  w.go=()=>go(w.idx);
+  const mark=()=>{const p=pos();cells.forEach((c,j)=>c.classList.toggle('on',j===p));if(p!==w.idx){w.idx=p;update()}};
+  el.onscroll=mark;
+  cells.forEach((c,j)=>c.onclick=()=>go(j,true));
+  el.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();go(pos()+(e.key==='ArrowDown'?1:-1),true)}};
+  go(start);mark();
+  return w;
+}
+
+let wheels=[];
+const synth=window.speechSynthesis;
+let voice=null,timer=null,run=0,gap=null;
+function syls(){
+  const def=SETS[set];
+  return [...def.compose(wheels.map((w,i)=>def.wheels[i].items[w.idx])),...REG[reg]];
+}
+function update(){if(wheels.length!==SETS[set].wheels.length||wheels.some(w=>w.idx==null))return;stop();const ss=syls();$('tgs').innerHTML=ss.map(w=>graph(w.t,w.l)).join('');$('th').innerHTML=ss.map(w=>`<span>${w.d}</span>`).join('')}
+function press(sel,attr,v){document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',b.dataset[attr]===v))}
+function setReg(r){reg=r;store.set('thlock-reg',r);press('#reg button','r',r);update()}
+function setSet(k){
+  set=k;store.set('thlock-set',k);press('#set button','s',k);
+  const lock=$('lock');wheels=[];
+  lock.innerHTML=SETS[k].wheels.map((d,i)=>`<div class="wheel" id="w${i}" tabindex="0" aria-label="${d.label}"></div>`).join('');
+  const made=SETS[k].wheels.map((d,i)=>makeWheel($('w'+i),d.items,d.start));
+  wheels=made;update();
+}
+addEventListener('resize',()=>wheels.forEach(w=>w.go()));
+document.querySelectorAll('#reg button').forEach(b=>b.addEventListener('click',()=>setReg(b.dataset.r)));
+document.querySelectorAll('#set button').forEach(b=>b.addEventListener('click',()=>setSet(b.dataset.s)));
+setSet(set);setReg(reg);
+
+function pick(){if(!synth)return;voice=synth.getVoices().find(v=>/^th/i.test(v.lang))||null}
+if(synth){pick();synth.addEventListener?.('voiceschanged',pick)}
+function lit(k){for(const p of ['th','tgs'])[...$(p).children].forEach((s,j)=>s.classList.toggle('say',j===k))}
+function stop(){run++;clearInterval(timer);timer=null;clearTimeout(gap);lit(-1);synth?.cancel()}
+function utter(text,rate){const u=new SpeechSynthesisUtterance(text);u.lang='th-TH';u.rate=rate;if(voice)u.voice=voice;return u}
+function ready(){if(!synth){$('note').textContent='This browser cannot speak text aloud.';return false}$('note').textContent=voice?'':'No Thai voice found on this device.';return true}
+const play=()=>{
+  if(!ready())return;
+  const ws=syls().map(w=>w.s),text=ws.join(''),starts=[];ws.reduce((c,w)=>(starts.push(c),c+w.length),0);
+  const at=c=>{let k=0;starts.forEach((s,j)=>{if(c>=s)k=j});return k};
+  stop();const me=run;
+  const u=utter(text,.8);let real=false;
+  u.onstart=()=>{if(me!==run)return;lit(0);const t0=performance.now(),per=95/u.rate;
+    timer=setInterval(()=>{if(!real)lit(at((performance.now()-t0)/per))},40)};
+  u.onboundary=e=>{if(me!==run||(e.name&&e.name!=='word'))return;real=true;lit(at(e.charIndex))};
+  u.onend=u.onerror=()=>{if(me===run){clearInterval(timer);lit(-1)}};
+  synth.speak(u);
+};
+['th','sp','tgs'].forEach(i=>$(i).addEventListener('click',play));
+$('th').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();play()}});
+$('slow').addEventListener('click',()=>{
+  if(!ready())return;
+  const ws=syls().map(w=>w.s);stop();const me=run;
+  const next=k=>{
+    if(me!==run)return;
+    if(k>=ws.length){lit(-1);return}
+    lit(k);const u=utter(ws[k],.6);
+    u.onend=u.onerror=()=>{if(me===run)gap=setTimeout(()=>next(k+1),550)};
+    synth.speak(u);
+  };
+  next(0);
+});
+}
+</script>
+</body>
+</html>
