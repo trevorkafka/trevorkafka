@@ -84,8 +84,8 @@ main{width:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;a
   <div class="top">
   <div class="row">
   <div class="seg" id="pol" role="group" aria-label="Register">
-    <button type="button" id="p-neutral" data-p="neutral">Neutral</button>
     <button type="button" id="p-polite" data-p="polite">Polite</button>
+    <button type="button" id="p-neutral" data-p="neutral">Neutral</button>
   </div>
   <div class="seg" id="gen" role="group" aria-label="Speaker">
     <button type="button" id="g-male" data-g="male">Male</button>
@@ -139,8 +139,9 @@ const REG={neutral:null,male:{en:'polite ending (male)',ro:'kráp',th:[S('คร
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 // register (neutral/polite) and speaker (male/female) are separate; together they pick the ending and the voice
 const old=store.get('thlock-reg');
-let pol=store.get('thlock-pol')||(old&&old!=='neutral'?'polite':'neutral'),gen=store.get('thlock-gen')||(old==='female'?'female':'male');
-if(!['neutral','polite'].includes(pol))pol='neutral';if(!['male','female'].includes(gen))gen='male';
+// every page load starts polite (Trevor's choice); only the speaker is remembered
+let pol='polite',gen=store.get('thlock-gen')||(old==='female'?'female':'male');
+if(!['male','female'].includes(gen))gen='male';
 const rk=()=>pol==='polite'?gen:'neutral';
 let set=SETS[store.get('thlock-set')]?store.get('thlock-set'):'flavors';
 const $=id=>document.getElementById(id);
@@ -184,7 +185,7 @@ function renderStops(ss){
   $('stops').innerHTML=u.map(w=>`<div class="stop"><div><span class="tw" lang="th">${w.d}</span> (${w.g}) ends in a very soft <b>${w.c}</b> sound</div><div class="cmp"><button type="button" class="ok" data-say="${w.s}" aria-label="Play ${w.d}, correct">${OK}<span lang="th">${w.d}</span>${SPK}</button><button type="button" class="no" data-say="${w.os}" aria-label="Play ${w.o}, without the ${w.c}">${NO}<span lang="th">${w.o}</span>${SPK}</button></div></div>`).join('');
 }
 function press(sel,attr,v){document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',b.dataset[attr]===v))}
-function setPol(v){pol=v;store.set('thlock-pol',v);press('#pol button','p',v);update()}
+function setPol(v){pol=v;press('#pol button','p',v);update()}
 function setGen(v){gen=v;store.set('thlock-gen',v);press('#gen button','g',v);update()}
 function setSet(k){
   set=k;store.set('thlock-set',k);press('#set button','s',k);
