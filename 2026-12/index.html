@@ -53,6 +53,13 @@ main{width:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;a
 .cmp button{display:flex;align-items:center;gap:6px;height:44px;padding:0 14px;border:0;border-radius:999px;background:var(--bg);color:var(--ink);font:600 20px Mali,"Noto Sans Thai",sans-serif;cursor:pointer}
 .cmp button svg{width:18px;height:18px;color:var(--acc)}
 .cmp small{font:400 13px Manrope,sans-serif;color:var(--mute)}
+#parts{width:100%;max-width:520px;margin:48px auto 24px;scroll-margin-top:24px}
+#parts table{width:100%;border-collapse:collapse;font-size:16px}
+#parts th{font:400 13px Manrope,sans-serif;color:var(--mute);text-align:left;padding:0 8px 8px;border-bottom:1px solid var(--line)}
+#parts td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.pp{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px 0 8px;margin-left:-8px;border:0;border-radius:999px;background:none;color:var(--ink);font:600 20px Mali,"Noto Sans Thai",sans-serif;cursor:pointer;white-space:nowrap}
+.pp:hover{background:var(--band)}
+.pp svg{width:18px;height:18px;color:var(--acc);flex:none}
 #note{color:var(--mute);font-size:13px;text-align:center;min-height:1em;margin:0}
 @media(prefers-reduced-motion:reduce){.th span{transition:none}}
 </style>
@@ -78,11 +85,13 @@ main{width:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;a
     <span class="th" id="th" lang="th" role="button" tabindex="0" aria-label="Play in Thai"></span>
     <span class="ics"><button type="button" class="ic" id="sp" aria-label="Play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
     <button type="button" class="ic" id="info" aria-label="About the final sounds" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".6" fill="currentColor"/></svg></button>
+    <button type="button" class="ic" id="pz" aria-label="Break down the words"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 3a2 2 0 0 1 2 2v1h4a1 1 0 0 1 1 1v4h1a2 2 0 1 1 0 4h-1v4a1 1 0 0 1-1 1h-4v-1a2 2 0 1 0-4 0v1H4a1 1 0 0 1-1-1v-4h1a2 2 0 1 0 0-4H3V7a1 1 0 0 1 1-1h4V5a2 2 0 0 1 2-2z"/></svg></button>
     <button type="button" class="ic" id="slow" aria-label="Play slowly, one syllable at a time"><svg viewBox="0 0 30 22" aria-hidden="true"><path fill="currentColor" d="M4 15C4 9 8.5 4.5 14 4.5S24 9 24 15z"/><path fill="none" stroke="var(--bg)" stroke-width="1.3" d="M9.5 8.5l4.5-2 4.5 2 1 4-5.5 2-5.5-2zM14 6.5v8M8.5 12.5 4.6 13.4M19.5 12.5l3.9.9M9.5 8.5 7 6.8M18.5 8.5 21 6.8"/><ellipse fill="currentColor" cx="26.3" cy="11.5" rx="3.2" ry="2.8"/><circle fill="var(--bg)" cx="27.3" cy="10.8" r=".7"/><path fill="currentColor" d="M6.5 14.5h4l-.7 5H7.2zM17.5 14.5h4l-.7 5h-2.6zM4.4 14 1 16.2l3.8-.3z"/></svg></button></span>
   </div>
   <div id="stops" hidden></div>
   <p id="note"></p>
 </main>
+<section id="parts"><table><thead><tr><th>Thai</th><th>Paiboon+</th><th>English</th></tr></thead><tbody id="rows"></tbody></table></section>
 <script>
 {
 const S=(d,s,t,l,c,o,os,g)=>({d,s:s||d,t,l,c,o,os:os||o,g});
@@ -94,24 +103,24 @@ function graph(t,l){const w=l?92:30,h=40,p=5,ys=TONE[t];
 const SETS={
   flavors:{wheels:[
     {label:'Amount',start:1,items:[
-      {en:'not',th:[S('ไม่',0,'F',0)],pre:true},
-      {en:'a little',th:[S('น้อย',0,'H',1)]},
-      {en:'a little bit',th:[S('นิด',0,'H',0,'t','นิ',0,'tiny'),S('หน่อย',0,'L',0)]},
-      {en:'very',th:[S('มาก',0,'F',1,'k','ม่า',0,'very')]}]},
-    {label:'Taste',start:0,items:[{en:'spicy',th:[S('เผ็ด',0,'L',0,'t','เผะ','เผ่','spicy')]},{en:'sweet',th:[S('หวาน',0,'R',1)]}]}],
-   compose:([m,a])=>m.pre?[...m.th,...a.th]:[...a.th,...m.th]},
+      {en:'not',ro:'mâi',th:[S('ไม่',0,'F',0)],pre:true},
+      {en:'a little',ro:'nɔ́ɔi',th:[S('น้อย',0,'H',1)]},
+      {en:'a little bit',ro:'nít-nɔ̀i',th:[S('นิด',0,'H',0,'t','นิ',0,'tiny'),S('หน่อย',0,'L',0)]},
+      {en:'very',ro:'mâak',th:[S('มาก',0,'F',1,'k','ม่า',0,'very')]}]},
+    {label:'Taste',start:0,items:[{en:'spicy',ro:'phèt',th:[S('เผ็ด',0,'L',0,'t','เผะ','เผ่','spicy')]},{en:'sweet',ro:'wǎan',th:[S('หวาน',0,'R',1)]}]}],
+   compose:([m,a])=>m.pre?[m,a]:[a,m]},
   phrases:{wheels:[
     {label:'Phrase',start:0,items:[
-      {en:'hello / goodbye',th:[S('ส','สะ','L',0),S('วัส','หวัด','L',0,'t','หวะ',0,'part of สวัสดี, hello'),S('ดี',0,'M',1)]},
-      {en:'thank you',th:[S('ขอบ',0,'L',1,'p','ข่อ',0,'part of ขอบคุณ, thank you'),S('คุณ',0,'M',0)]},
-      {en:'check, please',th:[S('เช็ค',0,'H',0,'k','เชะ',0,'check'),S('บิล',0,'M',0)]},
-      {en:'elephant',th:[S('ช้าง',0,'H',1)]},
-      {en:'Chiang Mai',th:[S('เชียง',0,'M',1),S('ใหม่',0,'L',0)]}]}],
-   compose:([g])=>g.th}
+      {en:'hello / goodbye',ro:'sà-wàt-dii',th:[S('ส','สะ','L',0),S('วัส','หวัด','L',0,'t','หวะ',0,'part of สวัสดี, hello'),S('ดี',0,'M',1)]},
+      {en:'thank you',ro:'khɔ̀ɔp-khun',th:[S('ขอบ',0,'L',1,'p','ข่อ',0,'part of ขอบคุณ, thank you'),S('คุณ',0,'M',0)]},
+      {en:'check, please',ro:'chék-bin',th:[S('เช็ค',0,'H',0,'k','เชะ',0,'check'),S('บิล',0,'M',0)]},
+      {en:'elephant',ro:'cháang',th:[S('ช้าง',0,'H',1)]},
+      {en:'Chiang Mai',ro:'chiiang-mài',th:[S('เชียง',0,'M',1),S('ใหม่',0,'L',0)]}]}],
+   compose:([g])=>[g]}
 };
-const REG={neutral:[],male:[S('ครับ',0,'H',0,'p','คระ',0,'polite ending, male')],female:[S('ค่ะ',0,'L',0)]};
+const REG={neutral:null,male:{en:'polite ending (male)',ro:'khráp',th:[S('ครับ',0,'H',0,'p','คระ',0,'polite ending, male')]},female:{en:'polite ending (female)',ro:'khâ',th:[S('ค่ะ',0,'L',0)]}};
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-let reg=REG[store.get('thlock-reg')]?store.get('thlock-reg'):'neutral';
+let reg=(store.get('thlock-reg') in REG)?store.get('thlock-reg'):'neutral';
 let set=SETS[store.get('thlock-set')]?store.get('thlock-set'):'flavors';
 const $=id=>document.getElementById(id);
 
@@ -134,12 +143,16 @@ function makeWheel(el,items,start){
 let wheels=[];
 const synth=window.speechSynthesis;
 let voice=null,mVoice=null,timer=null,run=0,gap=null;
+function words(){const def=SETS[set];return [...def.compose(wheels.map((w,i)=>def.wheels[i].items[w.idx])),...(REG[reg]?[REG[reg]]:[])]}
 function syls(){
   const def=SETS[set];
-  return [...def.compose(wheels.map((w,i)=>def.wheels[i].items[w.idx])),...REG[reg]];
+  return words().flatMap(i=>i.th);
 }
-function update(){if(wheels.length!==SETS[set].wheels.length||wheels.some(w=>w.idx==null))return;stop();const ss=syls();renderStops(ss);$('tgs').innerHTML=ss.map(w=>graph(w.t,w.l)).join('');$('th').innerHTML=ss.map(w=>`<span>${w.d}</span>`).join('')}
+function update(){if(wheels.length!==SETS[set].wheels.length||wheels.some(w=>w.idx==null))return;stop();const ss=syls();renderStops(ss);renderParts();$('tgs').innerHTML=ss.map(w=>graph(w.t,w.l)).join('');$('th').innerHTML=ss.map(w=>`<span>${w.d}</span>`).join('')}
 const SPK='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/></svg>';
+function renderParts(){
+  $('rows').innerHTML=words().map(i=>{const t=i.th.map(x=>x.d).join('');return `<tr><td><button type="button" class="pp" data-say="${t}" aria-label="Play ${t}">${SPK}<span lang="th">${t}</span></button></td><td>${i.ro}</td><td>${i.en}</td></tr>`}).join('');
+}
 function renderStops(ss){
   const st=ss.filter(w=>w.c),seen=new Set(),u=st.filter(w=>!seen.has(w.d)&&seen.add(w.d));
   $('info').hidden=!u.length;
@@ -187,7 +200,10 @@ const play=()=>{
 };
 ['th','sp','tgs'].forEach(i=>$(i).addEventListener('click',play));
 $('th').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();play()}});
-$('info').addEventListener('click',()=>{const open=$('stops').hidden;$('stops').hidden=!open;$('info').setAttribute('aria-expanded',open)});
+const smooth=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
+$('info').addEventListener('click',()=>{const open=$('stops').hidden;$('stops').hidden=!open;$('info').setAttribute('aria-expanded',open);if(open)$('stops').scrollIntoView({behavior:smooth(),block:'nearest'})});
+$('parts').addEventListener('click',e=>{const b=e.target.closest('[data-say]');if(!b||!ready())return;stop();synth.speak(utter(b.dataset.say,.85))});
+$('pz').addEventListener('click',()=>$('parts').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}));
 $('stops').addEventListener('click',e=>{const b=e.target.closest('[data-say]');if(!b||!ready())return;stop();synth.speak(utter(b.dataset.say,.6))});
 $('slow').addEventListener('click',()=>{
   if(!ready())return;
