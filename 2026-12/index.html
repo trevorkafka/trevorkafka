@@ -85,7 +85,7 @@ main{width:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;a
 </main>
 <script>
 {
-const S=(d,s,t,l,c,o)=>({d,s:s||d,t,l,c,o});
+const S=(d,s,t,l,c,o,os)=>({d,s:s||d,t,l,c,o,os:os||o});
 // pitch contours, y: 0 top (high) .. 1 bottom (low)
 const TONE={M:[.5,.5,.5],L:[.62,.72,.82],F:[.3,.22,.85],H:[.32,.24,.12],R:[.62,.75,.15]};
 function graph(t,l){const w=l?92:30,h=40,p=5,ys=TONE[t];
@@ -98,7 +98,7 @@ const SETS={
       {en:'a little',th:[S('น้อย',0,'H',1)]},
       {en:'a little bit',th:[S('นิด',0,'H',0,'t','นิ'),S('หน่อย',0,'L',0)]},
       {en:'very',th:[S('มาก',0,'F',1,'k','ม่า')]}]},
-    {label:'Taste',start:0,items:[{en:'spicy',th:[S('เผ็ด',0,'L',0,'t','เผะ')]},{en:'sweet',th:[S('หวาน',0,'R',1)]}]}],
+    {label:'Taste',start:0,items:[{en:'spicy',th:[S('เผ็ด',0,'L',0,'t','เผะ','เผ่')]},{en:'sweet',th:[S('หวาน',0,'R',1)]}]}],
    compose:([m,a])=>m.pre?[...m.th,...a.th]:[...a.th,...m.th]},
   phrases:{wheels:[
     {label:'Phrase',start:0,items:[
@@ -144,7 +144,7 @@ function renderStops(ss){
   const st=ss.filter(w=>w.c),seen=new Set(),u=st.filter(w=>!seen.has(w.d)&&seen.add(w.d));
   $('info').hidden=!u.length;
   if(!u.length){$('stops').hidden=true;$('info').setAttribute('aria-expanded','false')}
-  $('stops').innerHTML=u.map(w=>`<div class="stop"><div><span class="tw" lang="th">${w.d}</span> ends in a very soft <b>${w.c}</b> sound</div><div class="cmp"><button type="button" data-say="${w.s}">${SPK}<span lang="th">${w.d}</span></button><button type="button" data-say="${w.o}">${SPK}<span lang="th">${w.o}</span><small>no ${w.c}</small></button></div></div>`).join('');
+  $('stops').innerHTML=u.map(w=>`<div class="stop"><div><span class="tw" lang="th">${w.d}</span> ends in a very soft <b>${w.c}</b> sound</div><div class="cmp"><button type="button" data-say="${w.s}">${SPK}<span lang="th">${w.d}</span></button><button type="button" data-say="${w.os}">${SPK}<span lang="th">${w.o}</span><small>no ${w.c}</small></button></div></div>`).join('');
 }
 function press(sel,attr,v){document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',b.dataset[attr]===v))}
 function setReg(r){reg=r;store.set('thlock-reg',r);press('#reg button','r',r);update()}
