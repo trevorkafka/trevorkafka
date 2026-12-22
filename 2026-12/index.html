@@ -108,7 +108,7 @@ const SETS={
       {en:'elephant',th:[S('ช้าง',0,'H',1)]}]}],
    compose:([g])=>g.th}
 };
-const REG={neutral:[],male:[S('ครับ',0,'H',0,'p','คระ')],female:[S('ค่ะ',0,'F',0)]};
+const REG={neutral:[],male:[S('ครับ',0,'H',0,'p','คระ')],female:[S('ค่ะ',0,'L',0)]};
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let reg=REG[store.get('thlock-reg')]?store.get('thlock-reg'):'neutral';
 let set=SETS[store.get('thlock-set')]?store.get('thlock-set'):'flavors';
