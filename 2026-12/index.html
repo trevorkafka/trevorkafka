@@ -216,7 +216,7 @@ const play=()=>{
   const tick=()=>{const now=performance.now();
     if(shown<target(now)&&now-stepT>=110){shown++;stepT=now;lit(shown)}
     if(ended&&shown>=last&&now-stepT>=200){clearInterval(timer);timer=null;lit(-1)}};
-  say(text,{onstart:d=>{if(me!==run)return;t0=performance.now()+(d?100:0);D=(d?Math.max(200,d-240):tot*230)||1;shown=0;stepT=t0;lit(0);timer=setInterval(tick,30)},
+  say(text,{onstart:d=>{if(me!==run)return;t0=performance.now()+(d?20:0);D=(d?Math.max(200,d-80):tot*230)||1;shown=0;stepT=t0;lit(0);timer=setInterval(tick,30)},
             onend:()=>{ended=true;if(!timer)lit(-1)}});
 };
 ['th','sp'].forEach(i=>$(i).addEventListener('click',play));
