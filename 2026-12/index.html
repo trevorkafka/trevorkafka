@@ -133,7 +133,7 @@ function makeWheel(el,items,start){
 
 let wheels=[];
 const synth=window.speechSynthesis;
-let voice=null,timer=null,run=0,gap=null;
+let voice=null,mVoice=null,timer=null,run=0,gap=null;
 function syls(){
   const def=SETS[set];
   return [...def.compose(wheels.map((w,i)=>def.wheels[i].items[w.idx])),...REG[reg]];
@@ -160,11 +160,13 @@ document.querySelectorAll('#reg button').forEach(b=>b.addEventListener('click',(
 document.querySelectorAll('#set button').forEach(b=>b.addEventListener('click',()=>setSet(b.dataset.s)));
 setSet(set);setReg(reg);
 
-function pick(){if(!synth)return;voice=synth.getVoices().find(v=>/^th/i.test(v.lang))||null}
+// voices rarely say their gender; known Thai male voices by name, else lower the pitch of the usual voice
+const MALE=/niwat|pattara|\bmale\b/i;
+function pick(){if(!synth)return;const th=synth.getVoices().filter(v=>/^th/i.test(v.lang));mVoice=th.find(v=>MALE.test(v.name+' '+v.voiceURI)&&!/female/i.test(v.name))||null;voice=th.find(v=>v!==mVoice)||th[0]||null}
 if(synth){pick();synth.addEventListener?.('voiceschanged',pick)}
 function lit(k){for(const p of ['th','tgs'])[...$(p).children].forEach((s,j)=>s.classList.toggle('say',j===k))}
 function stop(){run++;clearInterval(timer);timer=null;clearTimeout(gap);lit(-1);synth?.cancel()}
-function utter(text,rate){const u=new SpeechSynthesisUtterance(text);u.lang='th-TH';u.rate=rate;if(voice)u.voice=voice;return u}
+function utter(text,rate){const u=new SpeechSynthesisUtterance(text);u.lang='th-TH';u.rate=rate;const male=reg==='male';const v=male&&mVoice?mVoice:voice;if(v)u.voice=v;if(male&&!mVoice)u.pitch=.55;return u}
 function ready(){if(!synth){$('note').textContent='This browser cannot speak text aloud.';return false}$('note').textContent=voice?'':'No Thai voice found on this device.';return true}
 const play=()=>{
   if(!ready())return;
