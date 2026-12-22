@@ -22,8 +22,7 @@ main{width:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;a
 .seg button{font:600 14px/1 Manrope,sans-serif;color:var(--mute);background:none;border:0;border-radius:999px;padding:0 16px;height:40px;cursor:pointer;white-space:nowrap}
 .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0002}
 .top{display:flex;flex-direction:column;align-items:center;gap:10px}
-.grp{display:flex;flex-direction:column;align-items:center;gap:6px}
-.lbl{font-size:13px;color:var(--mute)}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .lock{position:relative;display:flex;gap:12px;width:100%;justify-content:center}
 .lock::before{content:"";position:absolute;left:0;right:0;top:calc(50% - var(--row)/2);height:var(--row);border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--band);border-radius:12px;pointer-events:none}
 .wheel{position:relative;height:calc(var(--row)*5);overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;flex:1 1 0;max-width:220px;border-radius:12px;
@@ -74,17 +73,20 @@ main{width:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;a
 <body>
 <main>
   <div class="top">
-  <div class="grp"><span class="lbl" id="l-reg">Register</span>
-  <div class="seg" id="reg" role="group" aria-labelledby="l-reg">
-    <button type="button" id="r-neutral" data-r="neutral">Neutral</button>
-    <button type="button" id="r-male" data-r="male">Polite (male)</button>
-    <button type="button" id="r-female" data-r="female">Polite (female)</button>
-  </div></div>
-  <div class="grp"><span class="lbl" id="l-set">Category</span>
-  <div class="seg" id="set" role="group" aria-labelledby="l-set">
+  <div class="row">
+  <div class="seg" id="pol" role="group" aria-label="Register">
+    <button type="button" id="p-neutral" data-p="neutral">Neutral</button>
+    <button type="button" id="p-polite" data-p="polite">Polite</button>
+  </div>
+  <div class="seg" id="gen" role="group" aria-label="Speaker">
+    <button type="button" id="g-male" data-g="male">Male</button>
+    <button type="button" id="g-female" data-g="female">Female</button>
+  </div>
+  </div>
+  <div class="seg" id="set" role="group" aria-label="Category">
     <button type="button" id="s-flavors" data-s="flavors">Flavors</button>
     <button type="button" id="s-phrases" data-s="phrases">Phrases</button>
-  </div></div>
+  </div>
   </div>
   <div class="lock" id="lock"></div>
   <div class="out">
@@ -126,7 +128,11 @@ const SETS={
 };
 const REG={neutral:null,male:{en:'polite ending (male)',ro:'kráp',th:[S('ครับ',0,'H',0,'p','คระ',0,'polite ending, male')]},female:{en:'polite ending (female)',ro:'kâ',th:[S('ค่ะ',0,'F',0)]}};
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-let reg=(store.get('thlock-reg') in REG)?store.get('thlock-reg'):'neutral';
+// register (neutral/polite) and speaker (male/female) are separate; together they pick the ending and the voice
+const old=store.get('thlock-reg');
+let pol=store.get('thlock-pol')||(old&&old!=='neutral'?'polite':'neutral'),gen=store.get('thlock-gen')||(old==='female'?'female':'male');
+if(!['neutral','polite'].includes(pol))pol='neutral';if(!['male','female'].includes(gen))gen='male';
+const rk=()=>pol==='polite'?gen:'neutral';
 let set=SETS[store.get('thlock-set')]?store.get('thlock-set'):'flavors';
 const $=id=>document.getElementById(id);
 
@@ -150,7 +156,7 @@ let wheels=[];
 const synth=window.speechSynthesis;
 let voice=null,mVoice=null,timer=null,run=0,gap=null,cur=null;
 // bare items (names, nouns) never take ครับ/ค่ะ
-function words(){const def=SETS[set],ws=def.compose(wheels.map((w,i)=>def.wheels[i].items[w.idx]));return [...ws,...(REG[reg]&&!ws.some(i=>i.bare)?[REG[reg]]:[])]}
+function words(){const def=SETS[set],ws=def.compose(wheels.map((w,i)=>def.wheels[i].items[w.idx]));return [...ws,...(REG[rk()]&&!ws.some(i=>i.bare)?[REG[rk()]]:[])]}
 function syls(){
   const def=SETS[set];
   return words().flatMap(i=>i.th);
@@ -169,7 +175,8 @@ function renderStops(ss){
   $('stops').innerHTML=u.map(w=>`<div class="stop"><div><span class="tw" lang="th">${w.d}</span> (${w.g}) ends in a very soft <b>${w.c}</b> sound</div><div class="cmp"><button type="button" class="ok" data-say="${w.s}" aria-label="Play ${w.d}, correct">${OK}<span lang="th">${w.d}</span>${SPK}</button><button type="button" class="no" data-say="${w.os}" aria-label="Play ${w.o}, without the ${w.c}">${NO}<span lang="th">${w.o}</span>${SPK}</button></div></div>`).join('');
 }
 function press(sel,attr,v){document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',b.dataset[attr]===v))}
-function setReg(r){reg=r;store.set('thlock-reg',r);press('#reg button','r',r);update()}
+function setPol(v){pol=v;store.set('thlock-pol',v);press('#pol button','p',v);update()}
+function setGen(v){gen=v;store.set('thlock-gen',v);press('#gen button','g',v);update()}
 function setSet(k){
   set=k;store.set('thlock-set',k);press('#set button','s',k);
   const lock=$('lock');wheels=[];
@@ -178,9 +185,10 @@ function setSet(k){
   wheels=made;update();
 }
 addEventListener('resize',()=>wheels.forEach(w=>w.go()));
-document.querySelectorAll('#reg button').forEach(b=>b.addEventListener('click',()=>setReg(b.dataset.r)));
+document.querySelectorAll('#pol button').forEach(b=>b.addEventListener('click',()=>setPol(b.dataset.p)));
+document.querySelectorAll('#gen button').forEach(b=>b.addEventListener('click',()=>setGen(b.dataset.g)));
 document.querySelectorAll('#set button').forEach(b=>b.addEventListener('click',()=>setSet(b.dataset.s)));
-setSet(set);setReg(reg);
+setSet(set);setPol(pol);setGen(gen);
 
 // voices rarely say their gender; known Thai male voices by name, else lower the pitch of the usual voice
 const MALE=/niwat|pattara|\bmale\b/i;
@@ -188,10 +196,10 @@ function pick(){if(!synth)return;const th=synth.getVoices().filter(v=>/^th/i.tes
 if(synth){pick();synth.addEventListener?.('voiceschanged',pick)}
 function lit(k){for(const p of ['th','tgs'])[...$(p).children].forEach((s,j)=>s.classList.toggle('say',j===k))}
 function stop(){run++;clearInterval(timer);timer=null;clearTimeout(gap);lit(-1);synth?.cancel();if(cur){cur.pause();cur=null}}
-function utter(text,rate){const u=new SpeechSynthesisUtterance(text);u.lang='th-TH';u.rate=rate;const male=reg==='male';const v=male&&mVoice?mVoice:voice;if(v)u.voice=v;if(male&&!mVoice)u.pitch=.55;return u}
+function utter(text,rate){const u=new SpeechSynthesisUtterance(text);u.lang='th-TH';u.rate=rate;const male=gen==='male';const v=male&&mVoice?mVoice:voice;if(v)u.voice=v;if(male&&!mVoice)u.pitch=.55;return u}
 // pre-generated clips: audio/<f|m>/<fnv1a of the Thai text>.mp3; the device voice is only a fallback
 function fnv(t){let h=0x811c9dc5;for(const b of new TextEncoder().encode(t)){h^=b;h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,'0')}
-const clip=t=>`audio/${reg==='male'?'m':'f'}/${fnv(t)}.mp3`;
+const clip=t=>`audio/${gen==='male'?'m':'f'}/${fnv(t)}.mp3`;
 // say(text,{rate,onstart(durationMs|null),onend})
 function say(text,o={}){
   const me=run,done=()=>{if(me===run)o.onend?.()};
@@ -239,13 +247,13 @@ $('slow').addEventListener('click',()=>{
   next(0);
 });
 // list of every clip the page can ask for (used to pre-generate audio)
-window.__clips=()=>{const out=new Set();const keep=set,kr=reg;
+window.__clips=()=>{const out=new Set();const keep=set;
   for(const k in SETS){set=k;const def=SETS[k];const lists=def.wheels.map(w=>w.items);
     const combos=lists.reduce((acc,l)=>acc.flatMap(c=>l.map(i=>[...c,i])),[[]]);
     for(const r in REG){const tail=REG[r]?[REG[r]]:[];
       for(const c of combos){const ws=[...def.compose(c),...tail],ss=ws.flatMap(i=>i.th);
         out.add(ss.map(x=>x.d).join(''));ss.forEach(x=>{out.add(x.s);if(x.c){out.add(x.os);out.add(x.d)}});ws.forEach(i=>out.add(i.th.map(x=>x.d).join('')))}}}
-  set=keep;reg=kr;return [...out].map(t=>({t,h:fnv(t)}))};
+  set=keep;return [...out].map(t=>({t,h:fnv(t)}))};
 }
 </script>
 </body>
