@@ -47,7 +47,8 @@ main{width:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;a
 .tg path{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;transition:stroke .12s}
 .tg.say path{stroke:var(--acc)}
 .th span.say{color:var(--acc)}
-#info[aria-expanded=true]{background:var(--band)}
+#info[aria-expanded=true],#pz[aria-expanded=true]{background:var(--band)}
+#parts[hidden]{display:none}
 #stops{display:flex;flex-direction:column;gap:10px;width:100%;max-width:360px}
 #stops[hidden]{display:none}
 .stop{background:var(--band);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;font-size:15px}
@@ -90,13 +91,13 @@ main{width:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;a
     <span class="th" id="th" lang="th" role="button" tabindex="0" aria-label="Play in Thai"></span>
     <span class="ics"><span class="hand" id="hand" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10l.1-1.4a1.5 1.5 0 0 1 3 .1v1.6l.1-.9a1.5 1.5 0 0 1 3 .2v1.2l.1-.4a1.4 1.4 0 0 1 2.7.6V15a7 7 0 0 1-7 7h-1.3a6 6 0 0 1-4.6-2.2L4.6 15.6a1.6 1.6 0 0 1 2.4-2.1L9 15.5z" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.4" stroke-linejoin="round"/></svg></span><button type="button" class="ic" id="sp" aria-label="Play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
     <button type="button" class="ic" id="info" aria-label="About the final sounds" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".6" fill="currentColor"/></svg></button>
-    <button type="button" class="ic" id="pz" aria-label="Break down the words"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 3a2 2 0 0 1 2 2v1h4a1 1 0 0 1 1 1v4h1a2 2 0 1 1 0 4h-1v4a1 1 0 0 1-1 1h-4v-1a2 2 0 1 0-4 0v1H4a1 1 0 0 1-1-1v-4h1a2 2 0 1 0 0-4H3V7a1 1 0 0 1 1-1h4V5a2 2 0 0 1 2-2z"/></svg></button>
+    <button type="button" class="ic" id="pz" aria-label="Break down the words" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 3a2 2 0 0 1 2 2v1h4a1 1 0 0 1 1 1v4h1a2 2 0 1 1 0 4h-1v4a1 1 0 0 1-1 1h-4v-1a2 2 0 1 0-4 0v1H4a1 1 0 0 1-1-1v-4h1a2 2 0 1 0 0-4H3V7a1 1 0 0 1 1-1h4V5a2 2 0 0 1 2-2z"/></svg></button>
     <button type="button" class="ic" id="slow" aria-label="Play slowly, one syllable at a time"><svg viewBox="0 0 30 22" aria-hidden="true"><path fill="currentColor" d="M4 15C4 9 8.5 4.5 14 4.5S24 9 24 15z"/><path fill="none" stroke="var(--bg)" stroke-width="1.3" d="M9.5 8.5l4.5-2 4.5 2 1 4-5.5 2-5.5-2zM14 6.5v8M8.5 12.5 4.6 13.4M19.5 12.5l3.9.9M9.5 8.5 7 6.8M18.5 8.5 21 6.8"/><ellipse fill="currentColor" cx="26.3" cy="11.5" rx="3.2" ry="2.8"/><circle fill="var(--bg)" cx="27.3" cy="10.8" r=".7"/><path fill="currentColor" d="M6.5 14.5h4l-.7 5H7.2zM17.5 14.5h4l-.7 5h-2.6zM4.4 14 1 16.2l3.8-.3z"/></svg></button></span>
   </div>
   <div id="stops" hidden></div>
   <p id="note"></p>
 </main>
-<section id="parts"><table><thead><tr><th>Thai</th><th>Paiboon+</th><th>English</th></tr></thead><tbody id="rows"></tbody></table></section>
+<section id="parts" hidden><table><thead><tr><th>Thai</th><th>Paiboon+</th><th>English</th></tr></thead><tbody id="rows"></tbody></table></section>
 <script>
 {
 const S=(d,s,t,l,c,o,os,g)=>({d,s:s||d,t,l,c,o,os:os||o,g});
@@ -224,7 +225,7 @@ $('th').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preven
 const smooth=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
 $('info').addEventListener('click',()=>{const open=$('stops').hidden;$('stops').hidden=!open;$('info').setAttribute('aria-expanded',open);if(open)$('stops').scrollIntoView({behavior:smooth(),block:'nearest'})});
 $('parts').addEventListener('click',e=>{const b=e.target.closest('[data-say]');if(!b)return;stop();say(b.dataset.say,{rate:.85})});
-$('pz').addEventListener('click',()=>$('parts').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}));
+$('pz').addEventListener('click',()=>{const open=$('parts').hidden;$('parts').hidden=!open;$('pz').setAttribute('aria-expanded',open);if(open)$('parts').scrollIntoView({behavior:smooth()})});
 $('stops').addEventListener('click',e=>{const b=e.target.closest('[data-say]');if(!b)return;stop();say(b.dataset.say,{rate:.6})});
 $('slow').addEventListener('click',()=>{
   played();
