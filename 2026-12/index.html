@@ -99,7 +99,7 @@ main{width:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;a
 const S=(d,s,t,l,c,o,os,g)=>({d,s:s||d,t,l,c,o,os:os||o,g});
 // pitch contours, y: 0 top (high) .. 1 bottom (low)
 const TONE={M:[.5,.5,.5],L:[.62,.72,.82],F:[.3,.22,.85],H:[.32,.24,.12],R:[.62,.75,.15]};
-function graph(t,l){const w=l?92:30,h=40,p=5,ys=TONE[t];
+function graph(t,l){const w=l?70:36,h=40,p=5,ys=TONE[t];
   const y=v=>(p+v*(h-2*p)).toFixed(1),x=f=>(p+f*(w-2*p)).toFixed(1);
   return `<svg class="tg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">${[.2,.5,.8].map(g=>`<line x1="0" x2="${w}" y1="${y(g)}" y2="${y(g)}"/>`).join('')}<path d="M${x(0)} ${y(ys[0])}Q${x(.5)} ${y(ys[1]+(ys[1]-(ys[0]+ys[2])/2))} ${x(1)} ${y(ys[2])}"/></svg>`}
 const SETS={
@@ -144,7 +144,7 @@ function makeWheel(el,items,start){
 
 let wheels=[];
 const synth=window.speechSynthesis;
-let voice=null,mVoice=null,timer=null,run=0,gap=null;
+let voice=null,mVoice=null,timer=null,run=0,gap=null,cur=null;
 function words(){const def=SETS[set];return [...def.compose(wheels.map((w,i)=>def.wheels[i].items[w.idx])),...(REG[reg]?[REG[reg]]:[])]}
 function syls(){
   const def=SETS[set];
@@ -180,47 +180,63 @@ const MALE=/niwat|pattara|\bmale\b/i;
 function pick(){if(!synth)return;const th=synth.getVoices().filter(v=>/^th/i.test(v.lang));mVoice=th.find(v=>MALE.test(v.name+' '+v.voiceURI)&&!/female/i.test(v.name))||null;voice=th.find(v=>v!==mVoice)||th[0]||null}
 if(synth){pick();synth.addEventListener?.('voiceschanged',pick)}
 function lit(k){for(const p of ['th','tgs'])[...$(p).children].forEach((s,j)=>s.classList.toggle('say',j===k))}
-function stop(){run++;clearInterval(timer);timer=null;clearTimeout(gap);lit(-1);synth?.cancel()}
+function stop(){run++;clearInterval(timer);timer=null;clearTimeout(gap);lit(-1);synth?.cancel();if(cur){cur.pause();cur=null}}
 function utter(text,rate){const u=new SpeechSynthesisUtterance(text);u.lang='th-TH';u.rate=rate;const male=reg==='male';const v=male&&mVoice?mVoice:voice;if(v)u.voice=v;if(male&&!mVoice)u.pitch=.55;return u}
-function ready(){if(!synth){$('note').textContent='This browser cannot speak text aloud.';return false}$('note').textContent=voice?'':'No Thai voice found on this device.';return true}
+// pre-generated clips: audio/<f|m>/<fnv1a of the Thai text>.mp3; the device voice is only a fallback
+function fnv(t){let h=0x811c9dc5;for(const b of new TextEncoder().encode(t)){h^=b;h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,'0')}
+const clip=t=>`audio/${reg==='male'?'m':'f'}/${fnv(t)}.mp3`;
+// say(text,{rate,onstart(durationMs|null),onend})
+function say(text,o={}){
+  const me=run,done=()=>{if(me===run)o.onend?.()};
+  const tts=()=>{if(me!==run)return;if(!synth){$('note').textContent='This browser cannot speak text aloud.';done();return}
+    const u=utter(text,o.rate||.95);u.onstart=()=>{if(me===run)o.onstart?.(null)};u.onend=u.onerror=done;synth.speak(u)};
+  const a=new Audio(clip(text));cur=a;
+  a.onplaying=()=>{if(me===run)o.onstart?.(isFinite(a.duration)?a.duration*1000:null)};
+  a.onended=done;
+  a.onerror=()=>{if(me===run&&cur===a){cur=null;tts()}};
+  a.play().catch(()=>{if(me===run&&cur===a&&a.error){cur=null;tts()}});
+}
 const played=()=>{store.set('thlock-played','1');$('hand').classList.remove('show')};
 if(!store.get('thlock-played'))setTimeout(()=>{if(!store.get('thlock-played'))$('hand').classList.add('show')},900);
 const play=()=>{
-  played();if(!ready())return;
-  const ws=syls().map(w=>w.d),text=ws.join(''),starts=[];ws.reduce((c,w)=>(starts.push(c),c+w.length),0);
-  const at=c=>{let k=0;starts.forEach((s,j)=>{if(c>=s)k=j});return k};
+  played();
+  const ss=syls(),text=ss.map(w=>w.d).join(''),last=ss.length-1;
   stop();const me=run;
-  const u=utter(text,.95),last=ws.length-1,per=230/u.rate;
-  // estimate by syllables; boundary events re-anchor; shown index steps one syllable at a time (min 110 ms each) so none is skipped
-  let ak=0,aT=0,shown=-1,stepT=0,ended=false;
+  // highlight timeline: long vowels weigh more; spread over the clip length (or an estimate); each syllable shows at least 110 ms
+  const wt=ss.map(w=>w.l?1.6:1),tot=wt.reduce((x,y)=>x+y,0);
+  let t0=0,D=0,shown=-1,stepT=0,ended=false;
+  const target=now=>{if(ended)return last;let f=(now-t0)/D*tot,k=0,c=0;for(;k<last;k++){c+=wt[k];if(f<c)break}return k};
   const tick=()=>{const now=performance.now();
-    let target=ended?last:Math.min(last,ak+Math.floor((now-aT)/per));
-    if(shown<target&&now-stepT>=110){shown++;stepT=now;lit(shown)}
-    if(ended&&shown>=last&&now-stepT>=200){clearInterval(timer);lit(-1)}};
-  u.onstart=()=>{if(me!==run)return;ak=0;aT=performance.now();shown=0;stepT=aT;lit(0);timer=setInterval(tick,30)};
-  u.onboundary=e=>{if(me!==run||(e.name&&e.name!=='word'))return;const k=at(e.charIndex);if(k>ak){ak=k;aT=performance.now()}};
-  u.onend=u.onerror=()=>{if(me===run){ended=true;if(!timer)lit(-1)}};
-  synth.speak(u);
+    if(shown<target(now)&&now-stepT>=110){shown++;stepT=now;lit(shown)}
+    if(ended&&shown>=last&&now-stepT>=200){clearInterval(timer);timer=null;lit(-1)}};
+  say(text,{onstart:d=>{if(me!==run)return;t0=performance.now();D=(d?d*.92:tot*230)||1;shown=0;stepT=t0;lit(0);timer=setInterval(tick,30)},
+            onend:()=>{ended=true;if(!timer)lit(-1)}});
 };
 ['th','sp','tgs'].forEach(i=>$(i).addEventListener('click',play));
 $('th').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();play()}});
 const smooth=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
 $('info').addEventListener('click',()=>{const open=$('stops').hidden;$('stops').hidden=!open;$('info').setAttribute('aria-expanded',open);if(open)$('stops').scrollIntoView({behavior:smooth(),block:'nearest'})});
-$('parts').addEventListener('click',e=>{const b=e.target.closest('[data-say]');if(!b||!ready())return;stop();synth.speak(utter(b.dataset.say,.85))});
+$('parts').addEventListener('click',e=>{const b=e.target.closest('[data-say]');if(!b)return;stop();say(b.dataset.say,{rate:.85})});
 $('pz').addEventListener('click',()=>$('parts').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}));
-$('stops').addEventListener('click',e=>{const b=e.target.closest('[data-say]');if(!b||!ready())return;stop();synth.speak(utter(b.dataset.say,.6))});
+$('stops').addEventListener('click',e=>{const b=e.target.closest('[data-say]');if(!b)return;stop();say(b.dataset.say,{rate:.6})});
 $('slow').addEventListener('click',()=>{
-  played();if(!ready())return;
+  played();
   const ws=syls().map(w=>w.s);stop();const me=run;
   const next=k=>{
     if(me!==run)return;
     if(k>=ws.length){lit(-1);return}
-    lit(k);const u=utter(ws[k],.6);
-    u.onend=u.onerror=()=>{if(me===run)gap=setTimeout(()=>next(k+1),550)};
-    synth.speak(u);
+    lit(k);say(ws[k],{rate:.6,onend:()=>{if(me===run)gap=setTimeout(()=>next(k+1),550)}});
   };
   next(0);
 });
+// list of every clip the page can ask for (used to pre-generate audio)
+window.__clips=()=>{const out=new Set();const keep=set,kr=reg;
+  for(const k in SETS){set=k;const def=SETS[k];const lists=def.wheels.map(w=>w.items);
+    const combos=lists.reduce((acc,l)=>acc.flatMap(c=>l.map(i=>[...c,i])),[[]]);
+    for(const r in REG){const tail=REG[r]?[REG[r]]:[];
+      for(const c of combos){const ws=[...def.compose(c),...tail],ss=ws.flatMap(i=>i.th);
+        out.add(ss.map(x=>x.d).join(''));ss.forEach(x=>{out.add(x.s);if(x.c){out.add(x.os);out.add(x.d)}});ws.forEach(i=>out.add(i.th.map(x=>x.d).join('')))}}}
+  set=keep;reg=kr;return [...out].map(t=>({t,h:fnv(t)}))};
 }
 </script>
 </body>
