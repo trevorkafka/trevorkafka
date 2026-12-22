@@ -107,18 +107,18 @@ const SETS={
       {en:'a little',ro:'nɔ́ɔi',th:[S('น้อย',0,'H',1)]},
       {en:'a little bit',ro:'nít-nɔ̀i',th:[S('นิด',0,'H',0,'t','นิ',0,'tiny'),S('หน่อย',0,'L',0)]},
       {en:'very',ro:'mâak',th:[S('มาก',0,'F',1,'k','ม่า',0,'very')]}]},
-    {label:'Taste',start:0,items:[{en:'spicy',ro:'phèt',th:[S('เผ็ด',0,'L',0,'t','เผะ','เผ่','spicy')]},{en:'sweet',ro:'wǎan',th:[S('หวาน',0,'R',1)]}]}],
+    {label:'Taste',start:0,items:[{en:'spicy',ro:'pèt',th:[S('เผ็ด',0,'L',0,'t','เผะ','เผ่','spicy')]},{en:'sweet',ro:'wǎan',th:[S('หวาน',0,'R',1)]}]}],
    compose:([m,a])=>m.pre?[m,a]:[a,m]},
   phrases:{wheels:[
     {label:'Phrase',start:0,items:[
       {en:'hello / goodbye',ro:'sà-wàt-dii',th:[S('ส','สะ','L',0),S('วัส','หวัด','L',0,'t','หวะ',0,'part of สวัสดี, hello'),S('ดี',0,'M',1)]},
-      {en:'thank you',ro:'khɔ̀ɔp-khun',th:[S('ขอบ',0,'L',1,'p','ข่อ',0,'part of ขอบคุณ, thank you'),S('คุณ',0,'M',0)]},
+      {en:'thank you',ro:'kɔ̀ɔp-kun',th:[S('ขอบ',0,'L',1,'p','ข่อ',0,'part of ขอบคุณ, thank you'),S('คุณ',0,'M',0)]},
       {en:'check, please',ro:'chék-bin',th:[S('เช็ค',0,'H',0,'k','เชะ',0,'check'),S('บิล',0,'M',0)]},
       {en:'elephant',ro:'cháang',th:[S('ช้าง',0,'H',1)]},
-      {en:'Chiang Mai',ro:'chiiang-mài',th:[S('เชียง',0,'M',1),S('ใหม่',0,'L',0)]}]}],
+      {en:'Chiang Mai',ro:'chiang-mài',th:[S('เชียง',0,'M',1),S('ใหม่',0,'L',0)]}]}],
    compose:([g])=>[g]}
 };
-const REG={neutral:null,male:{en:'polite ending (male)',ro:'khráp',th:[S('ครับ',0,'H',0,'p','คระ',0,'polite ending, male')]},female:{en:'polite ending (female)',ro:'khâ',th:[S('ค่ะ',0,'L',0)]}};
+const REG={neutral:null,male:{en:'polite ending (male)',ro:'kráp',th:[S('ครับ',0,'H',0,'p','คระ',0,'polite ending, male')]},female:{en:'polite ending (female)',ro:'kâ',th:[S('ค่ะ',0,'L',0)]}};
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let reg=(store.get('thlock-reg') in REG)?store.get('thlock-reg'):'neutral';
 let set=SETS[store.get('thlock-set')]?store.get('thlock-set'):'flavors';
