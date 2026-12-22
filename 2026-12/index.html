@@ -217,7 +217,9 @@ const play=()=>{
   say(text,{onstart:d=>{if(me!==run)return;t0=performance.now();D=(d?d*.92:tot*230)||1;shown=0;stepT=t0;lit(0);timer=setInterval(tick,30)},
             onend:()=>{ended=true;if(!timer)lit(-1)}});
 };
-['th','sp','tgs'].forEach(i=>$(i).addEventListener('click',play));
+['th','sp'].forEach(i=>$(i).addEventListener('click',play));
+$('tgs').addEventListener('click',e=>{const g=e.target.closest('.tg');if(!g)return;const k=[...$('tgs').children].indexOf(g),w=syls()[k];if(!w)return;
+  played();stop();const me=run;lit(k);say(w.s,{rate:.6,onend:()=>{if(me===run)lit(-1)}})});
 $('th').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();play()}});
 const smooth=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
 $('info').addEventListener('click',()=>{const open=$('stops').hidden;$('stops').hidden=!open;$('info').setAttribute('aria-expanded',open);if(open)$('stops').scrollIntoView({behavior:smooth(),block:'nearest'})});
