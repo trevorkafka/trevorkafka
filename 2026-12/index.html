@@ -143,7 +143,7 @@ const old=store.get('thlock-reg');
 let pol='polite',gen=store.get('thlock-gen')||(old==='female'?'female':'male');
 if(!['male','female'].includes(gen))gen='male';
 const rk=()=>pol==='polite'?gen:'neutral';
-let set=SETS[store.get('thlock-set')]?store.get('thlock-set'):'flavors';
+let set='flavors';   // every page load starts on Flavors (Trevor's choice)
 const $=id=>document.getElementById(id);
 
 function makeWheel(el,items,start){
@@ -188,7 +188,7 @@ function press(sel,attr,v){document.querySelectorAll(sel).forEach(b=>b.setAttrib
 function setPol(v){pol=v;press('#pol button','p',v);update()}
 function setGen(v){gen=v;store.set('thlock-gen',v);press('#gen button','g',v);update()}
 function setSet(k){
-  set=k;store.set('thlock-set',k);press('#set button','s',k);
+  set=k;press('#set button','s',k);
   const lock=$('lock');wheels=[];
   lock.innerHTML=SETS[k].wheels.map((d,i)=>`<div class="wheel" id="w${i}" tabindex="0" aria-label="${d.label}"></div>`).join('');
   const made=SETS[k].wheels.map((d,i)=>makeWheel($('w'+i),d.items,Math.floor((d.items.length-1)/2)));
