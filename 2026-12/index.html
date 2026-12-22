@@ -13,7 +13,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 *{-webkit-tap-highlight-color:transparent}
-:focus{outline:none}
+*,*:focus,*:focus-visible,*:active{outline:none!important}
 button,.wheel,.th,.tgs{user-select:none;-webkit-user-select:none}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:24px 16px;overflow-x:clip}
@@ -21,7 +21,6 @@ main{width:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;a
 .seg{display:flex;background:var(--band);border-radius:999px;padding:4px;gap:2px}
 .seg button{font:600 14px/1 Manrope,sans-serif;color:var(--mute);background:none;border:0;border-radius:999px;padding:0 16px;height:40px;cursor:pointer;white-space:nowrap}
 .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0002}
-.seg button:focus-visible,.wheel:focus-visible,.th:focus-visible,.ic:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .top{display:flex;flex-direction:column;align-items:center;gap:14px}
 .grp{display:flex;flex-direction:column;align-items:center;gap:6px}
 .lbl{font-size:13px;color:var(--mute)}
