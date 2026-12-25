@@ -1152,6 +1152,19 @@ try{if(localStorage.getItem('tk-announcement-collapsed'))document.documentElemen
 	.portal-viewbar > .portal-next { flex: 1 1 12em; min-width: 0; margin: 0 auto 0 0; }
 	.cal-container > .portal-viewbar { max-width: 1000px; margin-left: auto; margin-right: auto; padding: 0 16px; box-sizing: border-box; }
 	.cal-container > .portal-viewbar { margin-top: 0; margin-bottom: 8px; }
+	/* in Week: the controls, the key and the date row stay under the navbar while the calendar
+	   scrolls by, and go with its bottom (the box holds just the controls and the calendar; its
+	   content ends a date row early, so the controls and the date row leave together; placeWeekStick) */
+	.wk-stick > .portal-viewbar { max-width: 1000px; margin: 0 auto; padding: 6px 16px 8px; box-sizing: border-box; }
+	.wk-stick > .portal-viewbar.in-week { position: sticky; top: var(--wk-nav, 0px); z-index: 30; background-color: var(--color3); }
+	.wk-stick { padding-bottom: var(--wk-head, 0px); }
+	.wk-stick > #root { overflow: clip; margin-bottom: calc(-1 * var(--wk-head, 0px)); }   /* clip, not hidden: hidden would stop the date row sticking */
+	#portal-week #wk-stick .calendar-head-date { position: sticky; top: calc(var(--wk-nav, 0px) + var(--wk-vb, 0px)); }
+	/* only while it's stuck is the date row lifted over the body (at rest the stamps on the top row's lessons hang over it) */
+	#portal-week #wk-stick.wk-stuck .calendar-head-date { z-index: 29; }
+	/* stuck: the page's background behind the navbar too, so the calendar doesn't show in the strip above the controls */
+	#wk-stick.wk-stuck > .portal-viewbar::before { content: ''; position: absolute; bottom: 100%; left: 50%; width: 100vw; height: var(--wk-nav, 0px); transform: translateX(-50%); background-color: var(--color3); pointer-events: none; }
+	.wk-stick > .wk-sentinel { height: 1px; margin-bottom: -1px; visibility: hidden; }
 	#portal-week #root + .legend { margin: 12px auto 0; }
 	/* in Week: the key at the controls' row's left, over the calendar (the status line, when there is one, just before it) */
 	#portal-week .portal-viewbar > .legend { flex: 1 1 20em; min-width: 0; max-width: none; margin: 0 auto 0 0; padding: 0; justify-content: flex-start; }
@@ -4545,7 +4558,7 @@ function placeViewbar() {
 	if (legend && grid) { if (inWeek && sw) { if (legend.nextElementSibling !== sw) sw.before(legend); } else if (legend.previousElementSibling !== grid) grid.after(legend); }
 	// the status line ("Loading lessons") on the controls' row, at its left
 	if (next && vb.firstElementChild !== next) vb.insertBefore(next, vb.firstChild);
-	if (inWeek) { if (vb.nextElementSibling !== grid) grid.before(vb); }
+	if (inWeek) { const w = placeWeekStick(grid); if (w.firstElementChild !== vb) w.prepend(vb); }
 	else { const t = document.getElementById('portal-none'); if (t && vb.nextElementSibling !== t) t.before(vb); }
 	vb.classList.toggle('in-week', inWeek);
 	placeMonthKey();
@@ -4593,6 +4606,49 @@ function placeNotes() {
 }
 // over the week the controls sit in the calendar's wider box: padded in to the page's column,
 // so the switch and the gear are the same width and place in all three views
+// In Week, the controls and the calendar go in one box, so the controls stay on screen
+// (sticky) only while the calendar does. The sticky offsets come from what's measured
+// here: the fixed navbar's bottom, the controls' height and the date row's height.
+function placeWeekStick(grid) {
+	let w = document.getElementById('wk-stick');
+	if (!w) {
+		w = document.createElement('div'); w.id = 'wk-stick'; w.className = 'wk-stick';
+		grid.before(w); w.appendChild(grid);
+		// a line just over the calendar: once it's above the stuck controls, the date row is stuck too
+		const line = document.createElement('div'); line.className = 'wk-sentinel'; line.setAttribute('aria-hidden', 'true'); grid.before(line);
+		let io = null, ioTop = -1;
+		const host = document.getElementById('portal-week'), vb = document.getElementById('portal-viewbar');
+		let queued = false, head = null, navSeen = null;
+		const measure = () => {
+			queued = false;
+			const nav = document.querySelector('.navbar'), h = grid.querySelector('.calendar-head-date');
+			const set = (k, v) => { v = Math.max(0, Math.round(v)) + 'px'; if (host.style.getPropertyValue(k) !== v) host.style.setProperty(k, v); };
+			set('--wk-nav', nav && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().bottom : 0);
+			set('--wk-vb', vb && w.contains(vb) ? vb.offsetHeight : 0);
+			set('--wk-head', h ? h.offsetHeight : 0);
+			const top = parseFloat(host.style.getPropertyValue('--wk-nav')) + parseFloat(host.style.getPropertyValue('--wk-vb'));
+			if (window.IntersectionObserver && top !== ioTop) {
+				ioTop = top; if (io) io.disconnect();
+				io = new IntersectionObserver(es => { const e = es[es.length - 1]; w.classList.toggle('wk-stuck', !e.isIntersecting && e.boundingClientRect.top < ioTop + 1); }, { rootMargin: -top + 'px 0px 0px 0px' });
+				io.observe(line);
+			}
+			if (h !== head && ro) { if (head) ro.unobserve(head); if (h) ro.observe(h); head = h; }
+			if (nav && nav !== navSeen && ro) { if (navSeen) ro.unobserve(navSeen); ro.observe(nav); navSeen = nav; }   // (the navbar loads after this script)
+		};
+		const queue = () => { if (!queued) { queued = true; requestAnimationFrame(measure); } };
+		const ro = window.ResizeObserver ? new ResizeObserver(queue) : null;
+		if (ro) ro.observe(vb);
+		new MutationObserver(queue).observe(grid, { childList: true });   // a redraw makes a new date row
+		addEventListener('resize', queue);
+		// the lesson bar moves the navbar down when it shows (a class, and its height in --lb-h)
+		const mo = new MutationObserver(queue);
+		mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
+		mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+		w._queue = queue;
+	}
+	w._queue();
+	return w;
+}
 function alignViewbar() {
 	const vb = document.getElementById('portal-viewbar'), sec = document.getElementById('portal-table-section');
 	if (!vb || !sec) return;
